@@ -9,10 +9,25 @@ const token=req=>(req.headers.cookie||'').match(/(?:^|; *)admin_session=([a-f0-9
 const authorized=req=>Boolean(password && (sessions.get(token(req))||0)>Date.now());
 const cookie=(value,age)=>`admin_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${process.env.ADMIN_SECURE==='1'?'; Secure':''}`;
 async function bodyJSON(req,limit){let chunks=[],size=0;for await(const c of req.iterator({destroyOnReturn:false})){size+=c.length;if(size>limit){req.resume();const e=Error('File quá lớn');e.status=413;throw e}chunks.push(c)}try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{const e=Error('JSON không hợp lệ');e.status=400;throw e}}
-const root=__dirname, file=path.join(root,'data','interactions.json');
+const root=__dirname;
+const storage=path.resolve(root,process.env.APP_DATA_DIR||'.runtime');
+const runtime=path.join(storage,'library');
+const storyDir=path.join(runtime,'stories');
+const file=path.join(runtime,'interactions.json');
+if(!fs.existsSync(runtime)){
+  fs.mkdirSync(storage,{recursive:true});
+  const staging=fs.mkdtempSync(path.join(storage,'.init-'));
+  try{
+    fs.cpSync(path.join(root,'stories'),path.join(staging,'stories'),{recursive:true});
+    fs.copyFileSync(path.join(root,'data','interactions.json'),path.join(staging,'interactions.json'));
+    fs.renameSync(staging,runtime);
+  }finally{
+    fs.rmSync(staging,{recursive:true,force:true});
+  }
+}
 const load=()=>JSON.parse(fs.readFileSync(file,'utf8'));
 const save=d=>{fs.writeFileSync(file+'.tmp',JSON.stringify(d,null,2));fs.renameSync(file+'.tmp',file)};
-const catalog=()=>JSON.parse(fs.readFileSync(path.join(root,'stories','catalog.json'),'utf8'));
+const catalog=()=>JSON.parse(fs.readFileSync(path.join(storyDir,'catalog.json'),'utf8'));
 const donateQrConfigured=process.env.DONATE_QR_URL||config.donate?.qrUrl;
 let donateQrUrl='';
 if(typeof donateQrConfigured==='string'){
@@ -77,7 +92,7 @@ if(!b||!valid(b.title,160)||!valid(b.genre,80)||!valid(b.description,1000)||(!ed
 const html=b.html===undefined?null:Buffer.from(b.html,'utf8');if(html&&html.length>15*1024*1024)return json(413,{error:'HTML tối đa 15 MB'});
 let cover=null,ext='';if(b.cover){const m=typeof b.cover==='string'&&b.cover.match(/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);if(!m)return json(400,{error:'Ảnh không hợp lệ'});cover=Buffer.from(m[2],'base64');ext=m[1]==='jpeg'?'jpg':m[1];const ok=ext==='png'?cover.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):ext==='jpg'?cover[0]===255&&cover[1]===216:ext==='gif'?/^GIF8[79]a$/.test(cover.subarray(0,6).toString()):cover.toString('ascii',0,4)==='RIFF'&&cover.toString('ascii',8,12)==='WEBP';if(!ok||cover.length>5*1024*1024)return json(400,{error:'Ảnh sai định dạng hoặc vượt 5 MB'});}
 const list=catalog(), old=editing?list.find(s=>s.id===b.id):null;if(editing&&!old)return json(404,{error:'Không tìm thấy truyện'});
-const id=old?.id||crypto.randomUUID(), revision=crypto.randomUUID(),dir=path.join(root,'stories'),entry={...old,id,title:b.title.trim().normalize('NFC'),genre:b.genre.trim().normalize('NFC'),description:b.description.trim().normalize('NFC'),file:html?revision+'.html':old.file,cover:cover?revision+'.'+ext:old?.cover||''};
+const id=old?.id||crypto.randomUUID(), revision=crypto.randomUUID(),dir=storyDir,entry={...old,id,title:b.title.trim().normalize('NFC'),genre:b.genre.trim().normalize('NFC'),description:b.description.trim().normalize('NFC'),file:html?revision+'.html':old.file,cover:cover?revision+'.'+ext:old?.cover||''};
 if(b.hidden!==undefined){
   if(typeof b.hidden!=='boolean')return json(400,{error:'Trạng thái ẩn không hợp lệ'});
   entry.hidden=b.hidden;
@@ -127,7 +142,7 @@ const audioAsset=p.match(/^\/stories\/([\w-]+\.(mp3|m4a|wav))$/);
 if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
   const [,name,format]=audioAsset;
   if(!catalog().some(s=>s.audio===name&&(!s.hidden||authorized(req))))return json(404,{error:'Not found'});
-  const target=path.join(root,'stories',name);
+  const target=path.join(storyDir,name);
   const stat=fs.statSync(target,{throwIfNoEntry:false});
   if(!stat?.isFile()||!stat.size)return json(404,{error:'Not found'});
   return serveAudio(req,res,target,audioFormats[format].type,stat.size);
@@ -136,10 +151,10 @@ if(p==='/api/stories'&&req.method==='GET'){
 const includeHidden=u.searchParams.get('includeHidden')==='1'&&authorized(req);
 const d=load();return json(200,catalog().filter(s=>!s.hidden||includeHidden).map(s=>({...s,likes:d[s.id]?.likes||0,commentCount:d[s.id]?.comments?.length||0})))}
 const m=p.match(/^\/api\/stories\/([a-zA-Z0-9_-]+)(?:\/(like|comment))?$/);if(m){const s=catalog().find(s=>s.id===m[1]);if(!s||(s.hidden&&!authorized(req)))return json(404,{error:'Không tìm thấy truyện'});if(req.method==='GET'&&!m[2])return json(200,{...s,...(load()[s.id]||{likes:0,comments:[]})});if(req.method!=='POST'||!m[2])return json(405,{error:'Method not allowed'});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16000)return json(413,{error:'Nội dung quá dài'})}let c;if(m[2]==='comment'){try{c=JSON.parse(body)}catch{return json(400,{error:'JSON không hợp lệ'})}if(typeof c.name!=='string'||typeof c.text!=='string'||!c.name.trim()||!c.text.trim()||c.name.length>60||c.text.length>2000)return json(400,{error:'Tên tối đa 60, bình luận tối đa 2000 ký tự'})}const d=load();const item=d[s.id]??={likes:0,comments:[]};if(m[2]==='like')item.likes++;else item.comments.unshift({name:c.name.trim(),text:c.text.trim(),time:new Date().toISOString()});save(d);return json(200,item)}
-if(req.method!=='GET')return json(405,{error:'Method not allowed'});if(/^\/data(?:\/|$)/i.test(p))return json(404,{error:'Not found'});const base=path.join(root,p.startsWith('/stories/')?'stories':'public');const rel=p.startsWith('/stories/')?p.slice(9):p==='/'?'index.html':p.slice(1);const target=path.resolve(base,rel);if(!target.startsWith(base+path.sep)||!mime[path.extname(target)]||!fs.existsSync(target)||!fs.statSync(target).isFile())return json(404,{error:'Not found'});if(base.endsWith('stories')&&!authorized(req)){
+if(req.method!=='GET')return json(405,{error:'Method not allowed'});if(/^\/data(?:\/|$)/i.test(p))return json(404,{error:'Not found'});const isStoryAsset=p.startsWith('/stories/');const base=isStoryAsset?storyDir:path.join(root,'public');const rel=isStoryAsset?p.slice(9):p==='/'?'index.html':p.slice(1);const target=path.resolve(base,rel);if(!target.startsWith(base+path.sep)||!mime[path.extname(target)]||!fs.existsSync(target)||!fs.statSync(target).isFile())return json(404,{error:'Not found'});if(isStoryAsset&&!authorized(req)){
   const name=path.relative(base,target).toLowerCase();
   const entries=catalog();
   const usesAsset=story=>[story.file,story.cover].some(asset=>asset?.toLowerCase()===name);
   if(entries.some(s=>s.hidden&&usesAsset(s))&&!entries.some(s=>!s.hidden&&usesAsset(s)))return json(404,{error:'Not found'});
 }
-res.writeHead(200,{'Content-Type':mime[path.extname(target)],'X-Content-Type-Options':'nosniff',...(base.endsWith('stories')?{'Cache-Control':'private, no-cache','Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:"}:{})});fs.createReadStream(target).pipe(res)}catch(e){console.error(e);if(!res.headersSent)json(e.status||500,{error:e.status?e.message:'Lỗi máy chủ'});else res.end()}}).listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('http://localhost:'+(process.env.PORT||3000)));
+res.writeHead(200,{'Content-Type':mime[path.extname(target)],'X-Content-Type-Options':'nosniff',...(isStoryAsset?{'Cache-Control':'private, no-cache','Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:"}:{})});fs.createReadStream(target).pipe(res)}catch(e){console.error(e);if(!res.headersSent)json(e.status||500,{error:e.status?e.message:'Lỗi máy chủ'});else res.end()}}).listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('http://localhost:'+(process.env.PORT||3000)));

@@ -1,15 +1,21 @@
 # Thư Viện Truyện
 Node.js 18+; không cần npm install. Chạy `node server.js`, mở http://localhost:3000.
 
+## Dữ liệu khi chạy
+
+Truyện, ảnh bìa, âm thanh, lượt tim và bình luận được lưu trong `.runtime/library/`. Git bỏ qua thư mục `.runtime/`. Lần khởi động đầu tiên, máy chủ sao chép dữ liệu hiện có từ `stories/` và `data/interactions.json`. Những lần sau dùng dữ liệu trong thư mục lưu trữ, kể cả khi bản deploy có dữ liệu khởi tạo khác.
+
+Trên SnapDeploy, gắn ổ lưu trữ bền vững và đặt `APP_DATA_DIR` thành đường dẫn của ổ đó. Nếu bản đang chạy có dữ liệu mới hơn Git, sao lưu `stories/` và `data/interactions.json` từ bản đó trước khi deploy. Đặt bản sao vào `APP_DATA_DIR/library/stories/` và `APP_DATA_DIR/library/interactions.json` trước lần khởi động đầu tiên. Sao lưu cả thư mục `library/` định kỳ.
+
 ## Thêm truyện
-Copy HTML và ảnh bìa vào stories/. Thêm object vào mảng stories/catalog.json, ví dụ:
+Đăng qua Admin hoặc dừng máy chủ rồi chép HTML và ảnh bìa vào `.runtime/library/stories/`. Thêm object vào mảng `catalog.json` trong cùng thư mục, ví dụ:
 ```json
 {"id":"nien-de","title":"Niên đế truyền kỳ","genre":"Cổ trang","description":"Một câu chuyện cung đình","file":"nien-de.html","cover":"nien-de.jpg"}
 ```
 ID duy nhất, không đổi ID sau khi có tương tác. Có thể để cover rỗng. HTML được mở trong iframe sandbox, script và tài nguyên bên ngoài bị chặn; dùng CSS inline, ảnh local hoặc data URI. Chế độ tối áp dụng giao diện ngoài; A+/A− phóng to toàn trang truyện.
 
 ## Data
-`data/interactions.json` lưu tim và bình luận, ghi đồng bộ và rename atomic; chỉ chạy một process Node trên ổ đĩa persistent. Backup file này. Không có login, mỗi POST like cộng 1, không chống spam, tên có thể trùng. Xóa bình luận bằng cách sửa JSON khi server đã dừng.
+`interactions.json` trong thư mục lưu trữ ghi đồng bộ và đổi tên nguyên tử. Chỉ chạy một process Node trên ổ đĩa bền vững. Mỗi POST like cộng 1, tên người bình luận có thể trùng. Xóa bình luận bằng cách sửa JSON khi server đã dừng.
 
 ## Public
 Deploy lên VPS có Node.js, chạy PORT=3000 node server.js sau reverse proxy HTTPS (Nginx/Caddy). Dùng process manager nếu cần. Không dùng hosting static thuần hoặc filesystem ephemeral. Chưa có moderation, rate limit hoặc realtime push; reload để thấy tương tác từ máy khác. Không đưa dữ liệu cá nhân vào truyện công khai nếu chưa được phép.
