@@ -1,8 +1,9 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const crypto=require('crypto');
 const config=JSON.parse(fs.readFileSync(path.join(__dirname,'data','config.json'),'utf8'));
-if(typeof config.admin?.enabled!=='boolean'||(config.admin.enabled&&(typeof config.admin.password!=='string'||!config.admin.password.trim())))throw Error('Cấu hình admin không hợp lệ trong data/config.json');
-const password=config.admin.enabled?config.admin.password:null; const sessions=new Map(); const attempts=new Map();
+const configuredPassword=process.env.ADMIN_PASSWORD??config.admin?.password;
+if(typeof config.admin?.enabled!=='boolean'||(config.admin.enabled&&(typeof configuredPassword!=='string'||!configuredPassword.trim())))throw Error('Cấu hình admin không hợp lệ. Kiểm tra ADMIN_PASSWORD và data/config.json');
+const password=config.admin.enabled?configuredPassword:null; const sessions=new Map(); const attempts=new Map();
 const hash=s=>crypto.createHash('sha256').update(s).digest();
 const token=req=>(req.headers.cookie||'').match(/(?:^|; *)admin_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 const authorized=req=>Boolean(password && (sessions.get(token(req))||0)>Date.now());

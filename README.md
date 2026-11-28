@@ -15,7 +15,7 @@ ID duy nhất, không đổi ID sau khi có tương tác. Có thể để cover 
 Deploy lên VPS có Node.js, chạy PORT=3000 node server.js sau reverse proxy HTTPS (Nginx/Caddy). Dùng process manager nếu cần. Không dùng hosting static thuần hoặc filesystem ephemeral. Chưa có moderation, rate limit hoặc realtime push; reload để thấy tương tác từ máy khác. Không đưa dữ liệu cá nhân vào truyện công khai nếu chưa được phép.
 
 ## Admin v2.1
-Mặc định Admin bật, mật khẩu 123456. Sửa `data/config.json` để đổi mật khẩu hoặc đặt `enabled: false` để tắt Admin. Khởi động lại server sau khi sửa. Chạy `node server.js` trên Windows/Linux/macOS, không cần biến ADMIN_PASSWORD. Đổi mật khẩu trước khi public; không commit config chứa mật khẩu thật. Thư mục data không được phục vụ qua HTTP.
+Mặc định Admin bật, mật khẩu 123456. Khi deploy, đặt `ADMIN_PASSWORD` bằng mật khẩu riêng trong phần biến môi trường. Nếu chưa đặt biến này, máy chủ dùng mật khẩu trong `data/config.json`. Đặt `enabled: false` trong file này để tắt Admin. Khởi động lại máy chủ sau khi đổi cài đặt. Thư mục data không được phục vụ qua HTTP.
 
 Nút Admin xuất hiện khi bật. Đăng nhập, chọn HTML (15 MB), ảnh PNG/JPG/WebP/GIF tùy chọn (5 MB), nhập metadata và đăng. Session cookie HttpOnly, SameSite Strict, hết hạn sau 8 giờ hoặc restart. Khi deploy HTTPS đặt thêm ADMIN_SECURE=1. Giới hạn 8 lần thử mật khẩu/phút theo IP kết nối (sau reverse proxy có thể dùng chung IP). Không có sửa/xóa truyện trên UI. Backup cả stories/ và data/. HTML chạy sandbox, không chạy JS. Ảnh phụ thuộc ngoài file HTML không được tự upload; nên dùng ảnh nhúng data URI. Không dùng nhiều process.
 
