@@ -12,9 +12,37 @@ const root=__dirname, file=path.join(root,'data','interactions.json');
 const load=()=>JSON.parse(fs.readFileSync(file,'utf8'));
 const save=d=>{fs.writeFileSync(file+'.tmp',JSON.stringify(d,null,2));fs.renameSync(file+'.tmp',file)};
 const catalog=()=>JSON.parse(fs.readFileSync(path.join(root,'stories','catalog.json'),'utf8'));
+const audioLimit=50*1024*1024;
+const audioFormats={
+  mp3:{type:'audio/mpeg',matches:b=>b.toString('ascii',0,3)==='ID3'||(b[0]===255&&(b[1]&224)===224)},
+  m4a:{type:'audio/mp4',matches:b=>b.toString('ascii',4,8)==='ftyp'},
+  wav:{type:'audio/wav',matches:b=>b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WAVE'}
+};
+function serveAudio(req,res,target,type,size){
+  const headers={'Content-Type':type,'Accept-Ranges':'bytes','Cache-Control':'private, no-cache','X-Content-Type-Options':'nosniff'};
+  let start=0,end=size-1;
+  const range=req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  if(range){
+    const [,first,last]=range;
+    start=first?Number(first):Math.max(0,size-Number(last));
+    end=first&&last?Math.min(Number(last),size-1):size-1;
+    if((!first&&!last)||start>=size||start>end){
+      res.writeHead(416,{...headers,'Content-Range':`bytes */${size}`});
+      return res.end();
+    }
+    headers['Content-Range']=`bytes ${start}-${end}/${size}`;
+  }
+  headers['Content-Length']=end-start+1;
+  res.writeHead(range?206:200,headers);
+  if(req.method==='HEAD')return res.end();
+  const stream=fs.createReadStream(target,{start,end});
+  stream.on('error',()=>res.destroy());
+  res.on('close',()=>stream.destroy());
+  stream.pipe(res);
+}
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif'};
 http.createServer(async(req,res)=>{const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};try{const u=new URL(req.url,'http://localhost'), p=decodeURIComponent(u.pathname);if(p.startsWith('/api/admin/')){
-if(p==='/api/admin/status'&&req.method==='GET')return json(200,{enabled:!!password,authenticated:authorized(req),canHideStories:true});
+if(p==='/api/admin/status'&&req.method==='GET')return json(200,{enabled:!!password,authenticated:authorized(req),canHideStories:true,canUploadAudio:true});
 if(p==='/api/admin/stories'&&req.method==='GET'){
   if(!authorized(req))return json(401,{error:'Cần đăng nhập Admin'});
   return json(200,catalog());
@@ -31,7 +59,7 @@ if(p==='/api/admin/logout'){sessions.delete(token(req));res.setHeader('Set-Cooki
 if(p==='/api/admin/upload'||p==='/api/admin/edit'){
 const editing=p.endsWith('/edit');
 // JSON can use six bytes per HTML byte; the cover is sent as base64.
-const b=await bodyJSON(req,97*1024*1024);const valid=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max;
+const b=await bodyJSON(req,97*1024*1024+4*Math.ceil(audioLimit/3));const valid=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max;
 if(!b||!valid(b.title,160)||!valid(b.genre,80)||!valid(b.description,1000)||(!editing||b.html!==undefined)&&!valid(b.html,15*1024*1024))return json(400,{error:'Thiếu thông tin hoặc HTML quá dài'});
 const html=b.html===undefined?null:Buffer.from(b.html,'utf8');if(html&&html.length>15*1024*1024)return json(413,{error:'HTML tối đa 15 MB'});
 let cover=null,ext='';if(b.cover){const m=typeof b.cover==='string'&&b.cover.match(/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);if(!m)return json(400,{error:'Ảnh không hợp lệ'});cover=Buffer.from(m[2],'base64');ext=m[1]==='jpeg'?'jpg':m[1];const ok=ext==='png'?cover.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')):ext==='jpg'?cover[0]===255&&cover[1]===216:ext==='gif'?/^GIF8[79]a$/.test(cover.subarray(0,6).toString()):cover.toString('ascii',0,4)==='RIFF'&&cover.toString('ascii',8,12)==='WEBP';if(!ok||cover.length>5*1024*1024)return json(400,{error:'Ảnh sai định dạng hoặc vượt 5 MB'});}
@@ -41,14 +69,50 @@ if(b.hidden!==undefined){
   if(typeof b.hidden!=='boolean')return json(400,{error:'Trạng thái ẩn không hợp lệ'});
   entry.hidden=b.hidden;
 }
+let audio;
+if(b.audio===null){
+  delete entry.audio;
+}else if(b.audio!==undefined){
+  const format=b.audio?.format;
+  const data=b.audio?.data;
+  if(typeof format!=='string'||!Object.hasOwn(audioFormats,format)||typeof data!=='string')
+    return json(400,{error:'Chỉ hỗ trợ tệp MP3, M4A và WAV'});
+  if(data.length>4*Math.ceil(audioLimit/3))return json(413,{error:'Âm thanh tối đa 50 MB'});
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(data))
+    return json(400,{error:'Dữ liệu âm thanh không hợp lệ'});
+  audio=Buffer.from(data,'base64');
+  if(audio.length>audioLimit)return json(413,{error:'Âm thanh tối đa 50 MB'});
+  if(audio.length<12||!audioFormats[format].matches(audio))
+    return json(400,{error:'Nội dung tệp không khớp định dạng âm thanh'});
+  entry.audio=revision+'.'+format;
+}
 const validPosition=value=>Number.isInteger(value)&&value>=0&&value<=100;
 for(const key of ['coverX','coverY']){
   if(b[key]===undefined)continue;
   if(!validPosition(b[key]))return json(400,{error:'Vị trí ảnh bìa phải từ 0 đến 100'});
   entry[key]=b[key];
 }
-const cat=path.join(dir,'catalog.json'),created=[];try{if(html){fs.writeFileSync(path.join(dir,entry.file),html,{flag:'wx'});created.push(entry.file)}if(cover){fs.writeFileSync(path.join(dir,entry.cover),cover,{flag:'wx'});created.push(entry.cover)}fs.writeFileSync(cat+'.tmp',JSON.stringify(editing?list.map(s=>s.id===id?entry:s):[entry,...list],null,2));fs.renameSync(cat+'.tmp',cat)}catch(e){for(const f of created)try{fs.unlinkSync(path.join(dir,f))}catch{}throw e}return json(editing?200:201,entry);}
+const cat=path.join(dir,'catalog.json'),created=[];
+try{
+  for(const [name,content] of [[entry.file,html],[entry.cover,cover],[entry.audio,audio]]){
+    if(!content)continue;
+    fs.writeFileSync(path.join(dir,name),content,{flag:'wx'});
+    created.push(name);
+  }
+  fs.writeFileSync(cat+'.tmp',JSON.stringify(editing?list.map(s=>s.id===id?entry:s):[entry,...list],null,2));
+  fs.renameSync(cat+'.tmp',cat);
+}catch(e){for(const f of created)try{fs.unlinkSync(path.join(dir,f))}catch{}throw e}
+return json(editing?200:201,entry);}
 return json(404,{error:'Not found'});}
+const audioAsset=p.match(/^\/stories\/([\w-]+\.(mp3|m4a|wav))$/);
+if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
+  const [,name,format]=audioAsset;
+  if(!catalog().some(s=>s.audio===name&&(!s.hidden||authorized(req))))return json(404,{error:'Not found'});
+  const target=path.join(root,'stories',name);
+  const stat=fs.statSync(target,{throwIfNoEntry:false});
+  if(!stat?.isFile()||!stat.size)return json(404,{error:'Not found'});
+  return serveAudio(req,res,target,audioFormats[format].type,stat.size);
+}
 if(p==='/api/stories'&&req.method==='GET'){
 const includeHidden=u.searchParams.get('includeHidden')==='1'&&authorized(req);
 const d=load();return json(200,catalog().filter(s=>!s.hidden||includeHidden).map(s=>({...s,likes:d[s.id]?.likes||0,commentCount:d[s.id]?.comments?.length||0})))}

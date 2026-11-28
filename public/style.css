@@ -15,4 +15,7 @@ h1,h2,.cover{font-family:"Times New Roman",serif;letter-spacing:normal}select{fo
 .story-stats{margin-top:auto}
 .hot-label{position:absolute;top:10px;left:10px;padding:5px 9px;border-radius:999px;background:#25211e;color:#fff;font-size:12px;font-weight:700}
 .admin-panel .visibility-option{display:flex;align-items:center}
+.admin-panel .visibility-option[hidden]{display:none}
 .admin-panel .visibility-option input{width:auto}
+.story-audio{display:block;width:100%;max-width:520px;color-scheme:light}
+.dark .story-audio{color-scheme:dark}

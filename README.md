@@ -21,3 +21,9 @@ Nút Admin xuất hiện khi bật. Đăng nhập, chọn HTML (15 MB), ảnh PN
 
 ## v2.2
 Danh sách ẩn mô tả, sắp xếp theo tim. Admin chọn truyện để sửa; bỏ trống file để giữ nguyên. Khi nâng cấp chỉ thay server.js và public/app.js, public/style.css; giữ data và stories. File cũ được giữ lại khi thay nội dung/ảnh.
+
+## Nghe truyện
+
+Trong phần Admin, có thể đính kèm tệp MP3, M4A hoặc WAV tối đa 50 MB khi đăng hoặc sửa truyện. Để thay âm thanh, chọn tệp mới. Để gỡ âm thanh, đánh dấu **Gỡ âm thanh hiện tại** rồi lưu. Trình phát xuất hiện trên trang đọc khi truyện có âm thanh.
+
+Tệp âm thanh nằm trong `stories/` cùng các tệp truyện. Tệp cũ được giữ trên đĩa khi thay hoặc gỡ. Nếu có reverse proxy, đặt giới hạn dung lượng request đủ cho cả HTML, ảnh bìa và âm thanh trong cùng lần lưu. Máy chủ chấp nhận tối đa 164 MiB cho request đăng hoặc sửa truyện.
