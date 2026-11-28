@@ -1,0 +1,62 @@
+[
+  {
+    "id": "316c5e96-8cf6-49e6-a24f-8cfef3054951",
+    "title": "Anh Niên Xin Nghỉ Phép",
+    "genre": "Hài xàm",
+    "description": "Chỉ muốn nghỉ phép một ngày để ăn ốc, uống bia, anh Niên lại vô tình trở thành tổng thống, giáo chủ và tội phạm quốc tế. Một ngày nghỉ bình thường khiến cả thế giới náo loạn.",
+    "file": "597fa392-8d96-4525-9aaa-be48ed76f8c4.html",
+    "cover": "946891fa-790e-40f3-b7bb-2fdf4c1fc032.png",
+    "hidden": false,
+    "coverX": 50,
+    "coverY": 50
+  },
+  {
+    "id": "91eeba02-7a40-4bd6-a179-16914e891593",
+    "title": "Người thứ tám không về",
+    "genre": "Trinh thám, tâm lý, tình bạn",
+    "description": "Tám người bạn hội ngộ trong một đêm mưa, nhưng chỉ bảy người trở về. Một án mạng bí ẩn dần hé lộ sự thật bị chôn vùi suốt mười một năm, nơi tình bạn, tội lỗi và sự hy sinh đan xen trong những lời nói dối.",
+    "file": "91eeba02-7a40-4bd6-a179-16914e891593.html",
+    "cover": "91eeba02-7a40-4bd6-a179-16914e891593.png"
+  },
+  {
+    "id": "da4e4a72-25c1-429a-aab0-656b61a130e2",
+    "title": "Mạnh Lực Truyền Kỳ",
+    "genre": "Kiếm hiệp",
+    "description": "Mạnh Lực, vị Kiếm Thánh vô địch võ lâm, bất ngờ bị cuốn vào ân oán mười năm trước. Giữa những trận huyết chiến và bí mật đau lòng, hắn dần nhận ra rằng chiến thắng cả thiên hạ cũng chẳng thể đổi lấy một người thương.",
+    "file": "da4e4a72-25c1-429a-aab0-656b61a130e2.html",
+    "cover": "da4e4a72-25c1-429a-aab0-656b61a130e2.png"
+  },
+  {
+    "id": "eef9a95e-6a16-47b8-9f6c-431b34075646",
+    "title": "Niên Đế truyền kì",
+    "genre": "Cổ trang, đế vương",
+    "description": "Từ vị hoàng tử bị xem thường đến bậc minh quân thống lĩnh thiên hạ, Niên Đế trải qua những cuộc tranh quyền, chiến loạn và mất mát. Khi đã có cả giang sơn trong tay, ông mới nhận ra thứ quý giá nhất đời mình lại là những người không thể gặp lại.",
+    "file": "eef9a95e-6a16-47b8-9f6c-431b34075646.html",
+    "cover": "eef9a95e-6a16-47b8-9f6c-431b34075646.png",
+    "hidden": false,
+    "coverX": 50,
+    "coverY": 10
+  },
+  {
+    "id": "21abf68e-7aaf-4f5d-9a7c-352f463bed95",
+    "title": "Thanh - Nga cung đấu",
+    "genre": "Cung đấu, Hài hước",
+    "description": "Từ năm đĩa tôm Đông Hải, Thanh Quý phi và Nga Phi châm ngòi cuộc cung đấu đầy mưu mô, kịch tính và hài hước, khiến Hoàng thượng chỉ muốn thoái vị.",
+    "file": "21abf68e-7aaf-4f5d-9a7c-352f463bed95.html",
+    "cover": "21abf68e-7aaf-4f5d-9a7c-352f463bed95.png",
+    "hidden": false,
+    "coverX": 50,
+    "coverY": 0
+  },
+  {
+    "id": "demo",
+    "title": "Truyện mẫu",
+    "genre": "Tản văn",
+    "description": "Một trang truyện mẫu để thử chức năng đọc và bình luận.",
+    "file": "demo.html",
+    "cover": "",
+    "hidden": true,
+    "coverX": 50,
+    "coverY": 50
+  }
+]

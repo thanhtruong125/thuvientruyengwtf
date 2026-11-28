@@ -1,0 +1,22 @@
+{
+  "21abf68e-7aaf-4f5d-9a7c-352f463bed95": {
+    "likes": 11,
+    "comments": [
+      {
+        "name": "Trường",
+        "text": "hài bựa thôi rồi, rất đáng đọc",
+        "time": "2026-11-27T12:02:37.164Z"
+      }
+    ]
+  },
+  "eef9a95e-6a16-47b8-9f6c-431b34075646": {
+    "likes": 5,
+    "comments": [
+      {
+        "name": "Trường",
+        "text": "tướng quân Lực chết bi hùng quá, huhu",
+        "time": "2026-11-27T12:40:00.405Z"
+      }
+    ]
+  }
+}

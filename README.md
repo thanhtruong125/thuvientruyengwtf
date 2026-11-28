@@ -1,0 +1,23 @@
+# Thư Viện Truyện
+Node.js 18+; không cần npm install. Chạy `node server.js`, mở http://localhost:3000.
+
+## Thêm truyện
+Copy HTML và ảnh bìa vào stories/. Thêm object vào mảng stories/catalog.json, ví dụ:
+```json
+{"id":"nien-de","title":"Niên đế truyền kỳ","genre":"Cổ trang","description":"Một câu chuyện cung đình","file":"nien-de.html","cover":"nien-de.jpg"}
+```
+ID duy nhất, không đổi ID sau khi có tương tác. Có thể để cover rỗng. HTML được mở trong iframe sandbox, script và tài nguyên bên ngoài bị chặn; dùng CSS inline, ảnh local hoặc data URI. Chế độ tối áp dụng giao diện ngoài; A+/A− phóng to toàn trang truyện.
+
+## Data
+`data/interactions.json` lưu tim và bình luận, ghi đồng bộ và rename atomic; chỉ chạy một process Node trên ổ đĩa persistent. Backup file này. Không có login, mỗi POST like cộng 1, không chống spam, tên có thể trùng. Xóa bình luận bằng cách sửa JSON khi server đã dừng.
+
+## Public
+Deploy lên VPS có Node.js, chạy PORT=3000 node server.js sau reverse proxy HTTPS (Nginx/Caddy). Dùng process manager nếu cần. Không dùng hosting static thuần hoặc filesystem ephemeral. Chưa có moderation, rate limit hoặc realtime push; reload để thấy tương tác từ máy khác. Không đưa dữ liệu cá nhân vào truyện công khai nếu chưa được phép.
+
+## Admin v2.1
+Mặc định Admin bật, mật khẩu 123456. Sửa `data/config.json` để đổi mật khẩu hoặc đặt `enabled: false` để tắt Admin. Khởi động lại server sau khi sửa. Chạy `node server.js` trên Windows/Linux/macOS, không cần biến ADMIN_PASSWORD. Đổi mật khẩu trước khi public; không commit config chứa mật khẩu thật. Thư mục data không được phục vụ qua HTTP.
+
+Nút Admin xuất hiện khi bật. Đăng nhập, chọn HTML (15 MB), ảnh PNG/JPG/WebP/GIF tùy chọn (5 MB), nhập metadata và đăng. Session cookie HttpOnly, SameSite Strict, hết hạn sau 8 giờ hoặc restart. Khi deploy HTTPS đặt thêm ADMIN_SECURE=1. Giới hạn 8 lần thử mật khẩu/phút theo IP kết nối (sau reverse proxy có thể dùng chung IP). Không có sửa/xóa truyện trên UI. Backup cả stories/ và data/. HTML chạy sandbox, không chạy JS. Ảnh phụ thuộc ngoài file HTML không được tự upload; nên dùng ảnh nhúng data URI. Không dùng nhiều process.
+
+## v2.2
+Danh sách ẩn mô tả, sắp xếp theo tim. Admin chọn truyện để sửa; bỏ trống file để giữ nguyên. Khi nâng cấp chỉ thay server.js và public/app.js, public/style.css; giữ data và stories. File cũ được giữ lại khi thay nội dung/ảnh.
