@@ -3,7 +3,11 @@ Node.js 18+; không cần npm install. Chạy `node server.js`, mở http://loca
 
 ## Dữ liệu khi chạy
 
-Truyện, ảnh bìa và âm thanh nằm trong `stories/`. Bình luận và lượt tim nằm trong `data/interactions.json`. Deploy từ Git dùng dữ liệu của bản commit. Thay đổi phát sinh trên máy chủ cần được sao lưu và đưa vào Git trước lần deploy tiếp theo nếu muốn giữ chúng. Máy chủ cần quyền ghi vào `stories/` khi đăng hoặc sửa truyện và `data/` khi lưu lượt tim hoặc bình luận.
+Truyện, ảnh bìa và âm thanh nằm trong `stories/`. Deploy từ Git dùng phiên bản truyện của bản commit. Máy chủ cần quyền ghi vào `stories/` khi đăng hoặc sửa truyện.
+
+Trên Vercel, lượt tim và bình luận dùng Redis. Kết nối database với Project và kiểm tra biến môi trường Production có `REDIS_URL` cho kết nối Redis trực tiếp, hoặc cặp REST `UPSTASH_REDIS_REST_URL` và `UPSTASH_REDIS_REST_TOKEN` hay `KV_REST_API_URL` và `KV_REST_API_TOKEN`. Nếu có cặp REST đầy đủ, app ưu tiên REST. Kết nối cần quyền ghi. Deploy lại sau khi cập nhật biến.
+
+`data/interactions.json` là dữ liệu ban đầu cho mỗi truyện. Khi có lượt tim hoặc bình luận mới đầu tiên, máy chủ nhập dữ liệu ban đầu của truyện và ghi tương tác mới trong cùng một thao tác Redis. Các lần deploy sau ưu tiên dữ liệu đã có trong Redis. Nếu dùng chung database cho Preview và Production, đặt `REDIS_INTERACTIONS_PREFIX` riêng cho Preview. Khi chạy local mà chưa cấu hình Redis, app tiếp tục đọc và ghi file JSON.
 
 ## Thêm truyện
 Đăng qua Admin hoặc dừng máy chủ rồi chép HTML và ảnh bìa vào `stories/`. Thêm object vào mảng `catalog.json` trong cùng thư mục, ví dụ:
@@ -13,7 +17,7 @@ Truyện, ảnh bìa và âm thanh nằm trong `stories/`. Bình luận và lư�
 ID duy nhất, không đổi ID sau khi có tương tác. Có thể để cover rỗng. HTML được mở trong iframe sandbox, script và tài nguyên bên ngoài bị chặn; dùng CSS inline, ảnh local hoặc data URI. Chế độ tối áp dụng giao diện ngoài; A+/A− phóng to toàn trang truyện.
 
 ## Data
-`interactions.json` trong thư mục lưu trữ ghi đồng bộ và đổi tên nguyên tử. Chỉ chạy một process Node trên ổ đĩa bền vững. Mỗi POST like cộng 1, tên người bình luận có thể trùng. Xóa bình luận bằng cách sửa JSON khi server đã dừng.
+Ở chế độ lưu file local, máy chủ ghi `data/interactions.json` đồng bộ và đổi tên nguyên tử. Chỉ chạy một process Node khi dùng chế độ này. Mỗi POST like cộng 1, tên người bình luận có thể trùng.
 
 ## Public
 Deploy lên VPS có Node.js, chạy PORT=3000 node server.js sau reverse proxy HTTPS (Nginx/Caddy). Dùng process manager nếu cần. Không dùng hosting static thuần hoặc filesystem ephemeral. Chưa có moderation, rate limit hoặc realtime push; reload để thấy tương tác từ máy khác. Không đưa dữ liệu cá nhân vào truyện công khai nếu chưa được phép.

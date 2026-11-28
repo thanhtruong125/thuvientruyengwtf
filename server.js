@@ -12,8 +12,7 @@ async function bodyJSON(req,limit){let chunks=[],size=0;for await(const c of req
 const root=__dirname;
 const storyDir=path.join(root,'stories');
 const file=path.join(root,'data','interactions.json');
-const load=()=>JSON.parse(fs.readFileSync(file,'utf8'));
-const save=d=>{fs.writeFileSync(file+'.tmp',JSON.stringify(d,null,2));fs.renameSync(file+'.tmp',file)};
+const interactions=require('./interactions')(file);
 const catalog=()=>JSON.parse(fs.readFileSync(path.join(storyDir,'catalog.json'),'utf8'));
 const donateQrConfigured=process.env.DONATE_QR_URL||config.donate?.qrUrl;
 let donateQrUrl='';
@@ -136,8 +135,11 @@ if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
 }
 if(p==='/api/stories'&&req.method==='GET'){
 const includeHidden=u.searchParams.get('includeHidden')==='1'&&authorized(req);
-const d=load();return json(200,catalog().filter(s=>!s.hidden||includeHidden).map(s=>({...s,likes:d[s.id]?.likes||0,commentCount:d[s.id]?.comments?.length||0})))}
-const m=p.match(/^\/api\/stories\/([a-zA-Z0-9_-]+)(?:\/(like|comment))?$/);if(m){const s=catalog().find(s=>s.id===m[1]);if(!s||(s.hidden&&!authorized(req)))return json(404,{error:'Không tìm thấy truyện'});if(req.method==='GET'&&!m[2])return json(200,{...s,...(load()[s.id]||{likes:0,comments:[]})});if(req.method!=='POST'||!m[2])return json(405,{error:'Method not allowed'});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16000)return json(413,{error:'Nội dung quá dài'})}let c;if(m[2]==='comment'){try{c=JSON.parse(body)}catch{return json(400,{error:'JSON không hợp lệ'})}if(typeof c.name!=='string'||typeof c.text!=='string'||!c.name.trim()||!c.text.trim()||c.name.length>60||c.text.length>2000)return json(400,{error:'Tên tối đa 60, bình luận tối đa 2000 ký tự'})}const d=load();const item=d[s.id]??={likes:0,comments:[]};if(m[2]==='like')item.likes++;else item.comments.unshift({name:c.name.trim(),text:c.text.trim(),time:new Date().toISOString()});save(d);return json(200,item)}
+const stories=catalog().filter(s=>!s.hidden||includeHidden);
+const summaries=await interactions.summaries(stories.map(s=>s.id));
+return json(200,stories.map((story,index)=>({...story,...summaries[index]})));
+}
+const m=p.match(/^\/api\/stories\/([a-zA-Z0-9_-]+)(?:\/(like|comment))?$/);if(m){const s=catalog().find(s=>s.id===m[1]);if(!s||(s.hidden&&!authorized(req)))return json(404,{error:'Không tìm thấy truyện'});if(req.method==='GET'&&!m[2])return json(200,{...s,...await interactions.get(s.id)});if(req.method!=='POST'||!m[2])return json(405,{error:'Method not allowed'});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16000)return json(413,{error:'Nội dung quá dài'})}let c;if(m[2]==='comment'){try{c=JSON.parse(body)}catch{return json(400,{error:'JSON không hợp lệ'})}if(typeof c?.name!=='string'||typeof c.text!=='string'||!c.name.trim()||!c.text.trim()||c.name.length>60||c.text.length>2000)return json(400,{error:'Tên tối đa 60, bình luận tối đa 2000 ký tự'})}const comment=c?{name:c.name.trim(),text:c.text.trim(),time:new Date().toISOString()}:undefined;return json(200,await interactions.update(s.id,m[2],comment))}
 if(req.method!=='GET')return json(405,{error:'Method not allowed'});if(/^\/data(?:\/|$)/i.test(p))return json(404,{error:'Not found'});const isStoryAsset=p.startsWith('/stories/');const base=isStoryAsset?storyDir:path.join(root,'public');const rel=isStoryAsset?p.slice(9):p==='/'?'index.html':p.slice(1);const target=path.resolve(base,rel);if(!target.startsWith(base+path.sep)||!mime[path.extname(target)]||!fs.existsSync(target)||!fs.statSync(target).isFile())return json(404,{error:'Not found'});if(isStoryAsset&&!authorized(req)){
   const name=path.relative(base,target).toLowerCase();
   const entries=catalog();
