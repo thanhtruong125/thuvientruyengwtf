@@ -19,3 +19,7 @@ h1,h2,.cover{font-family:"Times New Roman",serif;letter-spacing:normal}select{fo
 .admin-panel .visibility-option input{width:auto}
 .story-audio{display:block;width:100%;max-width:520px;color-scheme:light}
 .dark .story-audio{color-scheme:dark}
+.donate{margin:24px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.donate h2{margin:0}
+.donate p{margin:8px 0 12px}
+.donate img{display:block;width:min(100%,240px);height:auto;margin-inline:auto;background:white}

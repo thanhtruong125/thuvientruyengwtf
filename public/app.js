@@ -7,6 +7,27 @@ function hotLabel(likes){
   return '';
 }
 async function home(){app.classList.add('catalog');const stories=await api('/api/stories');const hero=el('section',undefined,'hero');hero.append(el('h1','Mỗi trang, một thế giới.'));app.append(hero);const grid=el('div',undefined,'grid'),sort=el('select'),bar=el('div',undefined,'toolbar');for(const [v,t] of [['hot','Hot nhất'],['new','Mới nhất']]){const o=el('option',t);o.value=v;sort.append(o)}sort.value=localStorage.storySort||'new';bar.append(el('span','Sắp xếp:'),sort);app.append(bar);function render(){grid.replaceChildren();for(const s of (sort.value==='hot'?[...stories].sort((a,b)=>b.likes-a.likes):stories)){const a=el('a',undefined,'card');a.href='/?story='+encodeURIComponent(s.id);const cover=s.cover?el('img',undefined,'cover'):el('div',s.title,'cover');if(s.cover){cover.src=asset(s.cover);cover.alt=s.title;cover.style.objectPosition=coverPosition(s)}const info=el('div',undefined,'info');info.append(el('div',s.genre,'tag'),el('h2',s.title),el('div',`♥ ${s.likes}   ·   Bình luận ${s.commentCount}`,'muted story-stats'));a.append(cover,info);const hot=hotLabel(s.likes);if(hot)a.append(el('span',hot,'hot-label'));grid.append(a)}}sort.onchange=()=>{localStorage.storySort=sort.value;render()};render();app.append(grid)}
+async function showDonate(section){
+  try{
+    const {qrUrl}=await api('/api/donate');
+    if(!qrUrl)return;
+    const heading=el('h2','Ủng hộ');
+    const qr=el('img');
+    qr.alt='Mã QR để ủng hộ Thư Viện Truyện';
+    qr.referrerPolicy='no-referrer';
+    qr.addEventListener('load',()=>{section.hidden=false},{once:true});
+    const messages=[
+      'Truyện miễn phí, nhưng tác giả không sống bằng không khí. Hãy ủng hộ để những câu chuyện được tiếp tục!',
+      'Mỗi đồng bạn đóng góp là một lý do để tác giả không cho nhân vật yêu thích của bạn chết ở chương sau.',
+      'Đừng để những kiệt tác văn học tương lai chết yểu vì thiếu kinh phí.',
+      'Mỗi khoản đóng góp đều giúp giảm nguy cơ tác giả viết truyện trong trạng thái túng quẫn.',
+      'Chư vị độc giả hữu duyên, nếu thấy truyện hợp ý, xin để lại chút ngân lượng giúp bổn thư viện trường tồn.',
+    ];
+    const message=messages[Math.floor(Math.random()*messages.length)];
+    section.append(heading,el('p',message),qr);
+    qr.src=qrUrl;
+  }catch{}
+}
 async function read(){const url='/api/stories/'+encodeURIComponent(id),s=await api(url);app.className='reader';const back=el('a','← Tất cả truyện');back.href='/';app.append(back,el('h1',s.title),el('p',s.description,'muted'));
 const listenSection=el('section',undefined,'story-listen');
 const listenHeading=el('h2','Nghe truyện');
@@ -26,7 +47,12 @@ if(s.audio){
   listenSection.append(player,error);
 }else{
   listenSection.append(el('p','Truyện này chưa có tệp âm thanh.','muted'));
-}const bar=el('div',undefined,'toolbar'),like=el('button','♥ '+s.likes,'primary'),open=el('a','Mở trang truyện riêng');open.href=asset(s.file);open.target='_blank';open.rel='noopener';const frame=el('iframe');frame.setAttribute('sandbox','');frame.title=s.title;frame.src=asset(s.file);const minus=el('button','A−'),plus=el('button','A+');let zoom=1;const resize=()=>{frame.style.width=(100/zoom)+'%';frame.style.height=(75/zoom)+'vh';frame.style.transformOrigin='top left';frame.style.transform=`scale(${zoom})`};minus.onclick=()=>{zoom=Math.max(.8,zoom-.1);resize()};plus.onclick=()=>{zoom=Math.min(1.5,zoom+.1);resize()};bar.append(like,minus,plus,open);const wrap=el('div');wrap.style.cssText='height:75vh;overflow:hidden';wrap.append(frame);app.append(bar,wrap);const section=el('section',undefined,'comments'),heading=el('h2'),form=el('form'),name=el('input'),msg=el('textarea'),submit=el('button','Gửi bình luận','primary'),status=el('p',undefined,'muted'),list=el('div');name.placeholder='Tên hiển thị';name.required=true;name.maxLength=60;name.value=localStorage.readerName||'';msg.placeholder='Bạn nghĩ gì về câu chuyện?';msg.required=true;msg.maxLength=2000;form.append(name,msg,submit,status);section.append(heading,form,list);app.append(section);function render(d){like.textContent='♥ '+d.likes;heading.textContent=`Bình luận (${d.comments.length})`;list.replaceChildren();for(const c of d.comments){const box=el('div',undefined,'comment');box.append(el('strong',c.name),el('div',new Date(c.time).toLocaleString('vi-VN'),'muted'),el('p',c.text));list.append(box)}}render(s);let queue=Promise.resolve();like.onclick=()=>{queue=queue.then(async()=>render(await api(url+'/like',{}))).catch(e=>status.textContent=e.message)};form.onsubmit=e=>{e.preventDefault();submit.disabled=true;const payload={name:name.value,text:msg.value};queue=queue.then(async()=>{render(await api(url+'/comment',payload));localStorage.readerName=payload.name;msg.value='';status.textContent='Đã gửi bình luận.'}).catch(e=>status.textContent=e.message).finally(()=>submit.disabled=false)}}
+}const bar=el('div',undefined,'toolbar'),like=el('button','♥ '+s.likes,'primary'),open=el('a','Mở trang truyện riêng');open.href=asset(s.file);open.target='_blank';open.rel='noopener';const frame=el('iframe');frame.setAttribute('sandbox','');frame.title=s.title;frame.src=asset(s.file);const minus=el('button','A−'),plus=el('button','A+');let zoom=1;const resize=()=>{frame.style.width=(100/zoom)+'%';frame.style.height=(75/zoom)+'vh';frame.style.transformOrigin='top left';frame.style.transform=`scale(${zoom})`};minus.onclick=()=>{zoom=Math.max(.8,zoom-.1);resize()};plus.onclick=()=>{zoom=Math.min(1.5,zoom+.1);resize()};bar.append(like,minus,plus,open);const wrap=el('div');wrap.style.cssText='height:75vh;overflow:hidden';wrap.append(frame);app.append(bar,wrap);
+const donate=el('section',undefined,'donate');
+donate.hidden=true;
+app.append(donate);
+showDonate(donate);
+const section=el('section',undefined,'comments'),heading=el('h2'),form=el('form'),name=el('input'),msg=el('textarea'),submit=el('button','Gửi bình luận','primary'),status=el('p',undefined,'muted'),list=el('div');name.placeholder='Tên hiển thị';name.required=true;name.maxLength=60;name.value=localStorage.readerName||'';msg.placeholder='Bạn nghĩ gì về câu chuyện?';msg.required=true;msg.maxLength=2000;form.append(name,msg,submit,status);section.append(heading,form,list);app.append(section);function render(d){like.textContent='♥ '+d.likes;heading.textContent=`Bình luận (${d.comments.length})`;list.replaceChildren();for(const c of d.comments){const box=el('div',undefined,'comment');box.append(el('strong',c.name),el('div',new Date(c.time).toLocaleString('vi-VN'),'muted'),el('p',c.text));list.append(box)}}render(s);let queue=Promise.resolve();like.onclick=()=>{queue=queue.then(async()=>render(await api(url+'/like',{}))).catch(e=>status.textContent=e.message)};form.onsubmit=e=>{e.preventDefault();submit.disabled=true;const payload={name:name.value,text:msg.value};queue=queue.then(async()=>{render(await api(url+'/comment',payload));localStorage.readerName=payload.name;msg.value='';status.textContent='Đã gửi bình luận.'}).catch(e=>status.textContent=e.message).finally(()=>submit.disabled=false)}}
 (id?read():home()).catch(e=>app.append(el('p',e.message)));
 
 const adminButton=document.querySelector('#admin');

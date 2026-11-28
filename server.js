@@ -13,6 +13,18 @@ const root=__dirname, file=path.join(root,'data','interactions.json');
 const load=()=>JSON.parse(fs.readFileSync(file,'utf8'));
 const save=d=>{fs.writeFileSync(file+'.tmp',JSON.stringify(d,null,2));fs.renameSync(file+'.tmp',file)};
 const catalog=()=>JSON.parse(fs.readFileSync(path.join(root,'stories','catalog.json'),'utf8'));
+const donateQrConfigured=process.env.DONATE_QR_URL||config.donate?.qrUrl;
+let donateQrUrl='';
+if(typeof donateQrConfigured==='string'){
+  if(/^\/(?!\/)[\w./-]+$/.test(donateQrConfigured)){
+    donateQrUrl=donateQrConfigured;
+  }else{
+    try{
+      const url=new URL(donateQrConfigured);
+      if(url.protocol==='https:'&&!url.username&&!url.password)donateQrUrl=url.href;
+    }catch{}
+  }
+}
 const audioLimit=50*1024*1024;
 const audioFormats={
   mp3:{type:'audio/mpeg',matches:b=>b.toString('ascii',0,3)==='ID3'||(b[0]===255&&(b[1]&224)===224)},
@@ -105,6 +117,12 @@ try{
 }catch(e){for(const f of created)try{fs.unlinkSync(path.join(dir,f))}catch{}throw e}
 return json(editing?200:201,entry);}
 return json(404,{error:'Not found'});}
+if(p==='/api/donate'&&req.method==='GET'){
+  if(donateQrUrl)return json(200,{qrUrl:donateQrUrl});
+  const localQr=['donate-qr.png','donate-qr.jpg','donate-qr.jpeg'].find(name=>
+    fs.statSync(path.join(root,'public',name),{throwIfNoEntry:false})?.isFile());
+  return json(200,{qrUrl:localQr?'/'+localQr:''});
+}
 const audioAsset=p.match(/^\/stories\/([\w-]+\.(mp3|m4a|wav))$/);
 if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
   const [,name,format]=audioAsset;

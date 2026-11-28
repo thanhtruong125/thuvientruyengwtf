@@ -27,3 +27,7 @@ Danh sách ẩn mô tả, sắp xếp theo tim. Admin chọn truyện để sử
 Trong phần Admin, có thể đính kèm tệp MP3, M4A hoặc WAV tối đa 50 MB khi đăng hoặc sửa truyện. Để thay âm thanh, chọn tệp mới. Để gỡ âm thanh, đánh dấu **Gỡ âm thanh hiện tại** rồi lưu. Trình phát xuất hiện trên trang đọc khi truyện có âm thanh.
 
 Tệp âm thanh nằm trong `stories/` cùng các tệp truyện. Tệp cũ được giữ trên đĩa khi thay hoặc gỡ. Nếu có reverse proxy, đặt giới hạn dung lượng request đủ cho cả HTML, ảnh bìa và âm thanh trong cùng lần lưu. Máy chủ chấp nhận tối đa 164 MiB cho request đăng hoặc sửa truyện.
+
+## Mã QR ủng hộ
+
+Đặt ảnh mã QR nhận tiền ở `public/donate-qr.png`, `public/donate-qr.jpg` hoặc `public/donate-qr.jpeg` để ứng dụng tự nhận theo thứ tự này. Nếu dùng ảnh bên ngoài, đặt `DONATE_QR_URL` hoặc trường `donate.qrUrl` trong `data/config.json` thành đường dẫn HTTPS trực tiếp tới ảnh rồi khởi động lại máy chủ. Trang đọc hiển thị mục **Ủng hộ** khi ảnh QR tải thành công.
