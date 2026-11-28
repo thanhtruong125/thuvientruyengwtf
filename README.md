@@ -3,12 +3,10 @@ Node.js 18+; không cần npm install. Chạy `node server.js`, mở http://loca
 
 ## Dữ liệu khi chạy
 
-Truyện, ảnh bìa, âm thanh, lượt tim và bình luận được lưu trong `.runtime/library/`. Git bỏ qua thư mục `.runtime/`. Lần khởi động đầu tiên, máy chủ sao chép dữ liệu hiện có từ `stories/` và `data/interactions.json`. Những lần sau dùng dữ liệu trong thư mục lưu trữ, kể cả khi bản deploy có dữ liệu khởi tạo khác.
-
-Trên SnapDeploy, gắn ổ lưu trữ bền vững và đặt `APP_DATA_DIR` thành đường dẫn của ổ đó. Nếu bản đang chạy có dữ liệu mới hơn Git, sao lưu `stories/` và `data/interactions.json` từ bản đó trước khi deploy. Đặt bản sao vào `APP_DATA_DIR/library/stories/` và `APP_DATA_DIR/library/interactions.json` trước lần khởi động đầu tiên. Sao lưu cả thư mục `library/` định kỳ.
+Truyện, ảnh bìa và âm thanh nằm trong `stories/`. Bình luận và lượt tim nằm trong `data/interactions.json`. Deploy từ Git dùng dữ liệu của bản commit. Thay đổi phát sinh trên máy chủ cần được sao lưu và đưa vào Git trước lần deploy tiếp theo nếu muốn giữ chúng. Máy chủ cần quyền ghi vào `stories/` khi đăng hoặc sửa truyện và `data/` khi lưu lượt tim hoặc bình luận.
 
 ## Thêm truyện
-Đăng qua Admin hoặc dừng máy chủ rồi chép HTML và ảnh bìa vào `.runtime/library/stories/`. Thêm object vào mảng `catalog.json` trong cùng thư mục, ví dụ:
+Đăng qua Admin hoặc dừng máy chủ rồi chép HTML và ảnh bìa vào `stories/`. Thêm object vào mảng `catalog.json` trong cùng thư mục, ví dụ:
 ```json
 {"id":"nien-de","title":"Niên đế truyền kỳ","genre":"Cổ trang","description":"Một câu chuyện cung đình","file":"nien-de.html","cover":"nien-de.jpg"}
 ```

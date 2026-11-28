@@ -10,21 +10,8 @@ const authorized=req=>Boolean(password && (sessions.get(token(req))||0)>Date.now
 const cookie=(value,age)=>`admin_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${process.env.ADMIN_SECURE==='1'?'; Secure':''}`;
 async function bodyJSON(req,limit){let chunks=[],size=0;for await(const c of req.iterator({destroyOnReturn:false})){size+=c.length;if(size>limit){req.resume();const e=Error('File quá lớn');e.status=413;throw e}chunks.push(c)}try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{const e=Error('JSON không hợp lệ');e.status=400;throw e}}
 const root=__dirname;
-const storage=path.resolve(root,process.env.APP_DATA_DIR||'.runtime');
-const runtime=path.join(storage,'library');
-const storyDir=path.join(runtime,'stories');
-const file=path.join(runtime,'interactions.json');
-if(!fs.existsSync(runtime)){
-  fs.mkdirSync(storage,{recursive:true});
-  const staging=fs.mkdtempSync(path.join(storage,'.init-'));
-  try{
-    fs.cpSync(path.join(root,'stories'),path.join(staging,'stories'),{recursive:true});
-    fs.copyFileSync(path.join(root,'data','interactions.json'),path.join(staging,'interactions.json'));
-    fs.renameSync(staging,runtime);
-  }finally{
-    fs.rmSync(staging,{recursive:true,force:true});
-  }
-}
+const storyDir=path.join(root,'stories');
+const file=path.join(root,'data','interactions.json');
 const load=()=>JSON.parse(fs.readFileSync(file,'utf8'));
 const save=d=>{fs.writeFileSync(file+'.tmp',JSON.stringify(d,null,2));fs.renameSync(file+'.tmp',file)};
 const catalog=()=>JSON.parse(fs.readFileSync(path.join(storyDir,'catalog.json'),'utf8'));

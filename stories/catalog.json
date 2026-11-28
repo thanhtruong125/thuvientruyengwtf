@@ -1,5 +1,27 @@
 [
   {
+    "id": "29bb3a36-8f2e-4985-a291-d784024b3faa",
+    "title": "Độ ta không độ nàng",
+    "genre": "Tình duyên, bi kịch",
+    "description": "Tuấn dành cả đời tu Phật, nhưng lại vướng vào một chữ tình. Khi người thương ra đi oan khuất, hắn bước xuống hồng trần, tìm kiếm công lý và câu trả lời cho một kiếp duyên dang dở: Vì sao Phật độ ta mà không độ nàng?",
+    "file": "1c090b54-1b5f-4695-9404-fd8985e38d8a.html",
+    "cover": "1c090b54-1b5f-4695-9404-fd8985e38d8a.png",
+    "hidden": false,
+    "coverX": 50,
+    "coverY": 50
+  },
+  {
+    "id": "d95aa8e1-874f-46cf-bb84-abd552e34798",
+    "title": "Lốp trưởng",
+    "genre": "Hài châm biếm, tình cảm",
+    "description": "Ba năm làm lốp trưởng trong dàn candidate của Nga, Hiếu quyết định từ chức. Một câu chuyện tình cảm hài hước, châm biếm về kiếp dự phòng và hành trình tìm lại giá trị bản thân.",
+    "file": "1523d630-92e2-44f8-b6ae-7b5d21742a49.html",
+    "cover": "1523d630-92e2-44f8-b6ae-7b5d21742a49.png",
+    "hidden": false,
+    "coverX": 50,
+    "coverY": 50
+  },
+  {
     "id": "316c5e96-8cf6-49e6-a24f-8cfef3054951",
     "title": "Anh Niên Xin Nghỉ Phép",
     "genre": "Hài xàm",

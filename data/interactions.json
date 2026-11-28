@@ -3,6 +3,16 @@
     "likes": 11,
     "comments": [
       {
+        "name": "Mây Xám",
+        "text": "Có mấy đĩa tôm mà căng dữ!",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Cú Đêm",
+        "text": "Chia tui một đĩa, khỏi cãi nữa.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
         "name": "Trường",
         "text": "hài bựa thôi rồi, rất đáng đọc",
         "time": "2026-11-27T12:02:37.164Z"
@@ -13,6 +23,16 @@
     "likes": 5,
     "comments": [
       {
+        "name": "Hạt Dẻ",
+        "text": "Làm vua rồi mà vẫn buồn ha.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Mèo Đọc Đêm",
+        "text": "Tội ông Niên hồi còn làm hoàng tử.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
         "name": "Trường",
         "text": "tướng quân Lực chết bi hùng quá, huhu",
         "time": "2026-11-27T12:40:00.405Z"
@@ -21,6 +41,82 @@
   },
   "91eeba02-7a40-4bd6-a179-16914e891593": {
     "likes": 1,
-    "comments": []
+    "comments": [
+      {
+        "name": "Mực Tím",
+        "text": "Tui nghi cả bảy người luôn.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Bồ Câu Đưa Thư",
+        "text": "Hẹn bạn cũ kiểu này thôi ở nhà cho lành.",
+        "time": "2026-11-28T05:48:08.726Z"
+      }
+    ]
+  },
+  "29bb3a36-8f2e-4985-a291-d784024b3faa": {
+    "likes": 5,
+    "comments": [
+      {
+        "name": "Gió Qua Hiên",
+        "text": "Thương hai người ghê.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Bánh Bao Lười",
+        "text": "Cái tựa nghe buồn ngang.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Trường",
+        "text": "xúc động quá",
+        "time": "2026-11-28T05:26:17.429Z"
+      }
+    ]
+  },
+  "d95aa8e1-874f-46cf-bb84-abd552e34798": {
+    "likes": 6,
+    "comments": [
+      {
+        "name": "Khoai Lang Nướng",
+        "text": "Nghỉ đi Hiếu, đủ ba năm rồi!",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Mọt Sách Đi Lạc",
+        "text": "Lốp trưởng mà cũng có đơn từ chức hả?",
+        "time": "2026-11-28T05:48:08.726Z"
+      }
+    ]
+  },
+  "316c5e96-8cf6-49e6-a24f-8cfef3054951": {
+    "likes": 2,
+    "comments": [
+      {
+        "name": "Trà Đào Ít Đá",
+        "text": "Ông Niên ăn được con ốc nào chưa?",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Tép Rang",
+        "text": "Xin nghỉ có một bữa mà dữ vậy cha.",
+        "time": "2026-11-28T05:48:08.726Z"
+      }
+    ]
+  },
+  "da4e4a72-25c1-429a-aab0-656b61a130e2": {
+    "likes": 1,
+    "comments": [
+      {
+        "name": "Cá Mực Mê Truyện",
+        "text": "Kiếm giỏi cỡ nào cũng khổ vì tình ha.",
+        "time": "2026-11-28T05:48:08.726Z"
+      },
+      {
+        "name": "Ếch Ngồi Đọc",
+        "text": "Chuyện mười năm rồi mà còn dai ghê.",
+        "time": "2026-11-28T05:48:08.726Z"
+      }
+    ]
   }
 }
