@@ -39,3 +39,9 @@ Tệp âm thanh nằm trong `stories/` cùng các tệp truyện. Tệp cũ đư
 ## Mã QR ủng hộ
 
 Đặt ảnh mã QR nhận tiền ở `public/donate-qr.png`, `public/donate-qr.jpg` hoặc `public/donate-qr.jpeg` để ứng dụng tự nhận theo thứ tự này. Nếu dùng ảnh bên ngoài, đặt `DONATE_QR_URL` hoặc trường `donate.qrUrl` trong `data/config.json` thành đường dẫn HTTPS trực tiếp tới ảnh rồi khởi động lại máy chủ. Trang đọc hiển thị mục **Ủng hộ** khi ảnh QR tải thành công.
+
+## Chia tiền nhóm
+
+Phần chia tiền cần Redis cả khi chạy local, dùng cùng biến kết nối với bình luận. Máy chủ dùng GET và EVAL để đọc, ghi và xoá các khoá `gwtf:groups:v1:*` không đặt thời hạn. Dùng cùng Redis qua các lần deploy để giữ dữ liệu.
+
+Khi mở Chia tiền nhóm, trình duyệt tự chuyển các cuộc chia cũ lên Redis và giữ bản gốc trong `gwtf.groups.v1`. Danh sách liên kết đã mở vẫn nằm trong trình duyệt. Lưu liên kết riêng trước khi xoá dữ liệu trình duyệt. Ai có liên kết đều có thể xem, sửa và xoá cuộc chia. Tải lại trang để xem thay đổi từ người khác.

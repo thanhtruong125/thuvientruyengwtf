@@ -8,24 +8,76 @@ document.body.classList.toggle('dark',localStorage.theme==='dark')
 theme.onclick = () => localStorage.theme = document.body.classList.toggle('dark')?'dark':'light'
 const money = n => n.toLocaleString('vi-VN')+' ₫'
 const esc = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const key = 'gwtf.groups.v1'
-let groups = JSON.parse(localStorage.getItem(key)||'[]')
+const prefix = 'gwtf.link.'
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
+let groups = [], generation = 0
 
-function save(next) {
-  localStorage.setItem(key,JSON.stringify(next))
-  groups = next
+async function request(action,id,group) {
+  const response = await fetch('/api/groups',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action,id,version:group?.version??0,group:action==='save'?group:undefined})
+  })
+  const data = await response.json()
+  if (!response.ok) throw Error(data.error)
+  return data.group
+}
+
+async function load() {
+  const current = ++generation
   dialog.close()
-  render()
+  const [page,id] = location.hash.slice(1).split('/')
+  if (page!=='chia-tien') return render()
+  app.innerHTML='<p>Đang tải cuộc chia…</p>'
+  try {
+    for (const old of JSON.parse(localStorage.getItem('gwtf.groups.v1')||'[]')) {
+      const marker = 'gwtf.import.'+old.id
+      if (localStorage.getItem(marker)==='done') continue
+      const token = localStorage.getItem(marker)||newId()
+      localStorage.setItem(marker,token)
+      if (!await request('get',token)) await request('save',token,{...old,id:token})
+      localStorage.setItem(prefix+token,old.id)
+      localStorage.setItem(marker,'done')
+    }
+    const direct = /^[a-f0-9]{48}$/.test(id)
+    const ids = direct ? [id] : Object.keys(localStorage).filter(k=>k.startsWith(prefix))
+      .sort((a,b)=>Number(localStorage[b])-Number(localStorage[a])).map(k=>k.slice(prefix.length))
+    const results = await Promise.all(ids.map(token=>request('get',token)))
+    if (current!==generation) return
+    if (direct && !results[0]) throw Error('Cuộc chia không tồn tại hoặc đã bị xoá.')
+    if (direct && !localStorage.getItem(prefix+id)) localStorage.setItem(prefix+id,Date.now())
+    groups = results.filter(Boolean)
+    render()
+  } catch (error) {
+    if (current!==generation) return
+    app.innerHTML = '<a href="#chia-tien">← Các cuộc chia</a><p class="error">'+esc(error.message)+'</p><button>Thử lại</button>'
+    app.querySelector('button').onclick=load
+  }
+}
+
+async function save(group,remove=false) {
+  const {id} = group
+  const current = generation
+  if (!group.version) localStorage.setItem(prefix+id,Date.now())
+  await request(remove?'delete':'save',id,group)
+  if (remove) localStorage.removeItem(prefix+id)
+  if (current!==generation) return
+  dialog.close()
+  const target = remove?'#chia-tien':'#chia-tien/'+id
+  if (location.hash===target) load()
+  else location.hash=target
 }
 
 function modal(title,fields,submit,action) {
   form.innerHTML = `<h2>${title}</h2>${fields}<div role="alert" class="error"></div>
     <div class="row"><button type="button" id="cancel">Huỷ</button><button class="primary">${submit}</button></div>`
   form.querySelector('#cancel').onclick = () => dialog.close()
-  form.onsubmit = event => {
+  form.onsubmit = async event => {
     event.preventDefault()
-    try { action(new FormData(form)) }
+    const button = event.submitter
+    if (button) button.disabled=true
+    try { await action(new FormData(form)) }
     catch (e) { form.querySelector('.error').textContent = e.message }
+    finally { if (button) button.disabled=false }
   }
   dialog.showModal()
 }
@@ -39,9 +91,7 @@ function createGroup() {
     const title = data.get('title').trim()
     if (!title || people.length<2) throw Error('Nhập tên cuộc chia và ít nhất hai thành viên.')
     if (new Set(people.map(s=>s.normalize().toLowerCase())).size!==people.length) throw Error('Mỗi thành viên cần một tên riêng.')
-    const id = Date.now().toString()
-    save([{id,title,people,expenses:[]},...groups])
-    location.hash = 'chia-tien/'+id
+    return save({id:newId(),title,people,expenses:[]})
   })
 }
 
@@ -65,19 +115,19 @@ function editExpense(group,index) {
     if (!members.length) throw Error('Chọn ít nhất một người chia.')
     const next = expenses.slice()
     next[index] = {title,amount,payer:Number(data.get('payer')),members}
-    update(next)
+    return update(next)
   })
   function update(next) {
     const changed = {...group,expenses:next}
     settle(changed)
-    save(groups.map(g=>g===group?changed:g))
+    return save(changed)
   }
   if (old) {
     form.elements.title.value = old.title
     form.elements.amount.value = old.amount.toLocaleString('vi-VN')
     form.elements.payer.value = old.payer
     form.querySelector('#remove').onclick = () => {
-      if (confirm('Xoá khoản chi này?')) update(expenses.filter((_,i)=>i!==index))
+      if (confirm('Xoá khoản chi này?')) update(expenses.filter((_,i)=>i!==index)).catch(e=>alert(e.message))
     }
   }
 }
@@ -96,13 +146,16 @@ function detail(group) {
     ${transfers.map(t=>`<div class="row line"><b>${esc(t.from)} → ${esc(t.to)}</b><strong>${money(t.amount)}</strong></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
     <details><summary>Số dư từng người</summary>${people.map((p,i)=>`<div class="row line">${esc(p)}<span>${balances[i]<0?'Trả':balances[i]>0?'Nhận':''} ${money(Math.abs(balances[i]))}</span></div>`).join('')}</details>
     <br><button id="copy">Sao chép tổng kết</button></section></div>
-    <br><button class="error" id="delete">Xoá cuộc chia</button>`
+    <br><p>Ai có đường dẫn này đều có thể xem, sửa hoặc xoá cuộc chia. Hãy lưu lại đường dẫn để mở trên thiết bị khác.</p><button id="share">Sao chép liên kết</button> <button class="error" id="delete">Xoá cuộc chia</button>`
   app.querySelector('#add').onclick = () => editExpense(group,expenses.length)
   app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editExpense(group,Number(b.dataset.edit)))
+  app.querySelector('#share').onclick = async e => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent='Đã sao chép' }
+    catch { prompt('Liên kết cuộc chia',location.href) }
+  }
   app.querySelector('#delete').onclick = () => {
     if (confirm('Xoá cuộc chia và tất cả khoản chi?')) {
-      save(groups.filter(g=>g!==group))
-      location.hash='chia-tien'
+      save(group,true).catch(e=>alert(e.message))
     }
   }
   app.querySelector('#copy').onclick = async event => {
@@ -133,10 +186,9 @@ function render() {
   if (group) return detail(group)
   app.innerHTML = `<a class="back" href="/">← GWTF Hub</a><div class="row"><h1>Chia tiền nhóm</h1>
     <button class="primary">+ Tạo cuộc chia tiền</button></div>
-    <p>Các cuộc chia chỉ được lưu trong trình duyệt này.</p>
+    <p>Các cuộc chia đã mở trên trình duyệt này. Dữ liệu được lưu trên máy chủ.</p>
     ${groups.map(g=>`<a class="entry row" href="#chia-tien/${g.id}"><span>${esc(g.title)}<br><small>${g.people.length} người · ${g.expenses.length} khoản chi</small></span><strong>${money(settle(g).total)} →</strong></a>`).join('')||'<section>Chưa có cuộc chia nào. Tạo cuộc chia và nhập tên các thành viên để bắt đầu.</section>'}`
   app.querySelector('button').onclick=createGroup
 }
-window.onhashchange=render
-window.onstorage=e=>{if(e.key===key){groups=JSON.parse(e.newValue||'[]');render()}}
-render()
+window.onhashchange=load
+load()

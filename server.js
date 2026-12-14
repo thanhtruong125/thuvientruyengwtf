@@ -13,6 +13,7 @@ const root=__dirname;
 const storyDir=path.join(root,'stories');
 const file=path.join(root,'data','interactions.json');
 const interactions=require('./interactions')(file);
+const groups=require('./groups');
 const catalog=()=>JSON.parse(fs.readFileSync(path.join(storyDir,'catalog.json'),'utf8'));
 const donateQrConfigured=process.env.DONATE_QR_URL||config.donate?.qrUrl;
 let donateQrUrl='';
@@ -132,6 +133,9 @@ if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
   const stat=fs.statSync(target,{throwIfNoEntry:false});
   if(!stat?.isFile()||!stat.size)return json(404,{error:'Not found'});
   return serveAudio(req,res,target,audioFormats[format].type,stat.size);
+}
+if(p==='/api/groups'&&req.method==='POST'){
+  return await groups(await bodyJSON(req,1024*1024),json);
 }
 if(p==='/api/stories'&&req.method==='GET'){
 const includeHidden=u.searchParams.get('includeHidden')==='1'&&authorized(req);
