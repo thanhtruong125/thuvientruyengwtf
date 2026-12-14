@@ -6,7 +6,8 @@ const env = process.env
 const remote = !!(env.VERCEL || env.REDIS_URL || env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL)
 const redis = require('./redis-client')()
 const dir = path.join(__dirname,'.runtime','trips')
-const blob = !!env.BLOB_READ_WRITE_TOKEN
+const privateBlob = !!env.BLOB_STORE_ID
+const blob = privateBlob || !!env.BLOB_READ_WRITE_TOKEN
 const types = {jpg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'}
 const maxSize = 200*1024*1024
 const nonce = () => randomBytes(20).toString('hex')
@@ -52,7 +53,18 @@ module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
   const [trip,...items] = await entries(id,!!action)
   if (!trip) return json(404,{error:'Không tìm thấy chuyến đi.'})
   const storage = blob?'blob':env.VERCEL?'missing':'local'
-  if (!action && req.method==='GET') return json(200,{trip,items,storage})
+  if (!action && req.method==='GET') {
+    const files = items.filter(item=>item.blobName)
+    if (files.length) {
+      const {issueSignedToken,presignUrl} = require('@vercel/blob')
+      const token = await issueSignedToken({operations:['get']})
+      await Promise.all(files.map(async item=>{
+        const pathname='trips/'+id+'/'+item.blobName
+        item.url=(await presignUrl(token,{operation:'get',access:'private',pathname})).presignedUrl
+      }))
+    }
+    return json(200,{trip,items,storage})
+  }
   if (action?.includes('.') && storage==='local') {
     const type = types[action.split('.')[1]]
     if (!type) return bad()
@@ -73,12 +85,27 @@ module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
   if (req.method!=='POST') return json(405,{error:'Yêu cầu không hợp lệ.'})
   const b = await bodyJSON(req,16384)
   if (action==='token') {
+    if (privateBlob && b?.type==='blob.generate-presigned-url') {
+      const pathname=b.payload?.pathname
+      if (typeof pathname!=='string' || !pathname.startsWith('trips/'+id+'/') ||
+          !/^[a-f0-9]{40}\.[a-z]+$/.test(pathname.slice(47))) return bad()
+      const type=types[pathname.split('.')[1]]
+      if (!type) return bad()
+      const {handleUploadPresigned}=require('@vercel/blob/client')
+      const {issueSignedToken}=require('@vercel/blob')
+      const limits={maximumSizeInBytes:maxSize,allowedContentTypes:[type]}
+      return json(200,await handleUploadPresigned({body:b,request:req,getSignedToken:async()=>({
+        token:await issueSignedToken({pathname,operations:['put'],...limits}),
+        urlOptions:{...limits,addRandomSuffix:false,allowOverwrite:false}
+      })}))
+    }
     const ext = Object.keys(types).find(k=>types[k]===b?.type)
     if (!ext) return bad('Định dạng tệp chưa được hỗ trợ.')
     if (storage==='missing') return json(503,{error:'Cần kết nối Vercel Blob để tải tệp.'})
     const name = nonce()+'.'+ext
     if (!blob) return json(200,{name})
     const pathname = 'trips/'+id+'/'+name
+    if (privateBlob) return json(200,{name,pathname,private:true})
     const {generateClientTokenFromReadWriteToken} = require('@vercel/blob/client')
     const token = await generateClientTokenFromReadWriteToken({pathname,allowedContentTypes:[b.type],
       maximumSizeInBytes:maxSize,addRandomSuffix:false,validUntil:Date.now()+3600000})
@@ -94,7 +121,8 @@ module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
     if (blob) {
       const info = await require('@vercel/blob').head('trips/'+id+'/'+b.name)
       if (info.contentType!==type || info.size>maxSize) return bad()
-      item.url = info.url
+      if (privateBlob) item.blobName=b.name
+      else item.url = info.url
     } else {
       if (storage!=='local' || !fs.existsSync(path.join(dir,id,b.name))) return bad()
       item.url = '/api/trips/'+id+'/'+b.name

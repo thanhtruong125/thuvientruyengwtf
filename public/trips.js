@@ -90,9 +90,11 @@ function upload(url,refresh){
         status.textContent=`Đang tải ${i+1}/${rows.length} · ${file.name}`
         if (!row.uploaded){
           const info=await api(url+'/token',{type:file.type})
-          if (info.token){
-            const {put}=await import('./blob-client.js')
-            await put(info.pathname,file,{access:'public',token:info.token,contentType:file.type,
+          if (info.private || info.token){
+            const {put,uploadPresigned}=await import('./blob-client.js?v=private')
+            const send=info.private?uploadPresigned:put
+            const options=info.private?{access:'private',handleUploadUrl:url+'/token'}:{access:'public',token:info.token}
+            await send(info.pathname,file,{...options,contentType:file.type,
               multipart:file.size>8*1024*1024,onUploadProgress:e=>{
                 status.textContent=`Tệp ${i+1}/${rows.length} · ${Math.round(e.percentage)}%`
               }})

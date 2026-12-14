@@ -3,9 +3,9 @@ Với Node.js 20 trở lên, chạy `npm ci`, `npm run build` và `npm start`, r
 
 ## Chuyến đi
 
-Mở Chuyến đi, tạo album và lưu liên kết để chia sẻ. Danh sách trên trình duyệt chỉ ghi nhớ những chuyến đã mở. Người có liên kết có thể xem, đăng ảnh, video và bình luận bằng tên tự nhập. Từng tệp có URL công khai. Không đăng nội dung riêng tư nếu chưa được phép.
+Mở Chuyến đi, tạo album và lưu liên kết để chia sẻ. Danh sách trên trình duyệt chỉ ghi nhớ những chuyến đã mở. Người có liên kết có thể xem, đăng ảnh, video và bình luận bằng tên tự nhập. Với kho riêng tư, liên kết xem tệp hết hạn sau một giờ. Tải lại album để lấy liên kết mới. Không đăng nội dung riêng tư nếu chưa được phép.
 
-Trên Vercel, dùng cùng kết nối Redis với Chia tiền nhóm để lưu thông tin chuyến đi và bài đăng. Kết nối thêm Vercel Blob loại Public với dự án để cung cấp `BLOB_READ_WRITE_TOKEN` cho máy chủ, rồi deploy lại. Trình duyệt tải tệp trực tiếp bằng token tạm cho từng tệp. Giới hạn mỗi tệp là 200 MB. Các định dạng hỗ trợ gồm JPEG, PNG, WebP, GIF, MP4, WebM và MOV. Khả năng phát video phụ thuộc vào trình duyệt và codec.
+Trên Vercel, dùng cùng kết nối Redis với Chia tiền nhóm để lưu thông tin chuyến đi và bài đăng. Kết nối thêm Vercel Blob loại Private với dự án để cung cấp `BLOB_STORE_ID` và `BLOB_WEBHOOK_PUBLIC_KEY` cho máy chủ sử dụng OIDC, rồi deploy lại. Trình duyệt tải tệp trực tiếp bằng token tạm cho từng tệp. Giới hạn mỗi tệp là 200 MB. Các định dạng hỗ trợ gồm JPEG, PNG, WebP, GIF, MP4, WebM và MOV. Khả năng phát video phụ thuộc vào trình duyệt và codec.
 
 Khi chạy local không có Redis hoặc Blob, dữ liệu của dịch vụ tương ứng được lưu trong `.runtime/trips/` và không tự chuyển lên Vercel. Chạy lại `npm run build` khi thay đổi SDK hoặc `trip-upload.js`.
 
