@@ -41,11 +41,18 @@ legend{margin-bottom:8px}
 @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:24px 15px}.tile svg{height:130px}section{padding:18px}}
 .pay,.receive{font-weight:700}
 .pay{color:var(--red)}
-.receive,.transfer label:has(:checked){color:var(--green)}
-.transfer label{display:flex;align-items:center;cursor:pointer;font-size:14px;color:var(--soft);font-weight:600;padding:7px 0}
-.transfer input{width:18px;height:18px;margin:0;accent-color:var(--green);cursor:pointer}
-.transfer:has(:checked) b{color:var(--soft)}
-.transfer-amount{display:inline-flex;align-items:center;gap:6px}
+.receive{color:var(--green)}
+.transfer{display:grid;grid-template-columns:minmax(0,1fr) auto 36px 36px;gap:6px;align-items:center;padding:10px 4px 10px 10px;border-radius:10px}
+.transfer b{min-width:0;overflow-wrap:anywhere}
+.transfer label{display:grid;place-items:center;width:36px;height:36px;cursor:pointer}
+.transfer input{width:19px;height:19px;margin:0;accent-color:var(--green);cursor:pointer}
+.transfer:has(:checked){background:#d9f5e4;color:#155635}
+.dark .transfer:has(:checked){background:#183f32;color:#a4f2c9}
+.transfer-amount{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:420px),(min-width:701px) and (max-width:850px){
+  .transfer{grid-template-columns:minmax(0,1fr) 36px 36px;row-gap:2px}
+  .transfer b{grid-column:1/-1}
+}
 .copy-amount{display:grid;place-items:center;width:36px;height:36px;padding:0;color:var(--green)}
 .copy-amount:hover,.copy-amount.copied{background:var(--green);color:var(--paper);border-color:var(--green)}
 .copy-amount:not(.copied) .tick,.copy-amount.copied g{display:none}

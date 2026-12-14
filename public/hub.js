@@ -144,15 +144,14 @@ function detail(group) {
       <button data-edit="${i}">Sửa</button></div><small>${esc(people[e.payer])} chi · Chia cho ${esc(e.members.map(id=>people[id]).join(', '))}</small></div>`).join('')||'<p>Thêm khoản chi đầu tiên để bắt đầu tính tiền.</p>'}
     </section><section><h2>Ai chuyển cho ai?</h2>
     ${transfers.map(t=>`<div class="row line transfer"><b>${esc(t.from)} → ${esc(t.to)}</b>
-      <strong class="transfer-amount">${money(t.amount)}
+      <strong class="transfer-amount">${money(t.amount)}</strong>
         <button class="copy-amount" data-amount="${t.amount}" title="Sao chép số tiền" aria-label="Sao chép ${money(t.amount)}">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
             <g><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></g>
             <path class="tick" d="m4 12 5 5L20 6"/>
           </svg>
         </button>
-      </strong>
-      <label><input type="checkbox" value="${t.key}" ${done.has(t.key)?'checked':''} aria-label="Đã chuyển từ ${esc(t.from).replaceAll('"','&quot;')} đến ${esc(t.to).replaceAll('"','&quot;')}">Đã chuyển</label></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
+      <label title="Đã chuyển"><input type="checkbox" value="${t.key}" ${done.has(t.key)?'checked':''} aria-label="Đã chuyển từ ${esc(t.from).replaceAll('"','&quot;')} đến ${esc(t.to).replaceAll('"','&quot;')}"></label></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
     <details><summary>Số dư từng người</summary>${people.map((p,i)=>`<div class="row line">${esc(p)}<span class="${balances[i]<0?'pay':balances[i]>0?'receive':''}">${balances[i]<0?'Trả':balances[i]>0?'Nhận':''} ${money(Math.abs(balances[i]))}</span></div>`).join('')}</details>
     <br><button id="copy">Sao chép tổng kết</button></section></div>
     <br><p>Ai có đường dẫn này đều có thể xem, sửa hoặc xoá cuộc chia. Hãy lưu lại đường dẫn để mở trên thiết bị khác.</p><button id="share">Sao chép liên kết</button> <button class="error" id="delete">Xoá cuộc chia</button>`
