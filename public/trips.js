@@ -216,10 +216,10 @@ function content(items,url,refresh,trip){
   const byline=i=>`<b>${esc(i.author)}</b> <small>${stamp(i.time)}</small>`
   app.querySelector('#albumTitle').textContent='Album · '+media.length
   app.querySelector('.album').innerHTML=media.map(i=>`<figure data-index="${i.index}">
-    ${media.length>1?'<button class="grip" title="Kéo để đổi thứ tự hoặc dùng phím mũi tên" aria-label="Đổi thứ tự bằng phím mũi tên">⠿</button>':''}${i.video?
+    ${i.video?
     `<video controls playsinline preload="metadata" src="${esc(i.url)}"></video>`:
     `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${esc(i.url)}" alt="${esc(i.text||'Ảnh chuyến đi')}"></a>`}
-    <figcaption><div class="row"><span>${byline(i)}</span><button class="edit-media">Sửa</button></div><p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
+    <figcaption ${media.length>1?'class="grip" tabindex="0" aria-label="Giữ để kéo hoặc dùng phím mũi tên để đổi thứ tự"':''}><div class="row"><span>${byline(i)}</span><button class="edit-media">Sửa</button></div><p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
   app.querySelectorAll('.edit-media').forEach((button,i)=>button.onclick=()=>editMedia(url,media[i],refresh))
   if (media.length>1) enableSorting(app.querySelector('.album'),trip,url)
   app.querySelector('#noteTitle').textContent='Cảm nghĩ · '+notes.length
@@ -288,7 +288,7 @@ open()
 
 function enableSorting(album,trip,url){
   const status=app.querySelector('#sortStatus')
-  const hint='Kéo nút ⠿ để đổi thứ tự ảnh và video.'
+  const hint='Nhấn giữ phần mô tả bên dưới ảnh hoặc video rồi kéo để đổi thứ tự.'
   status.textContent=hint
   const cards=()=>Array.from(album.children)
   let busy=false,active=false
@@ -325,12 +325,16 @@ function enableSorting(album,trip,url){
     const card=grip.parentElement
     grip.onkeydown=event=>{
       const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[event.key]
-      if (!step || active) return
+      if (!step || active || event.target!==grip) return
       event.preventDefault()
       move(card,cards()[cards().indexOf(card)+step])
     }
+    grip.oncontextmenu=e=>{if(active)e.preventDefault()}
+    grip.addEventListener('touchmove',e=>{
+      if (card.classList.contains('drag-source') && e.cancelable) e.preventDefault()
+    },{passive:false})
     grip.onpointerdown=event=>{
-      if (active || busy || event.button!==0 || !event.isPrimary) return
+      if (active || busy || event.button!==0 || !event.isPrimary || event.target.closest('button')) return
       active=true
       grip.setPointerCapture(event.pointerId)
       const start=card.getBoundingClientRect()
@@ -339,9 +343,15 @@ function enableSorting(album,trip,url){
       const ghost=document.createElement('div')
       ghost.className='drag-preview'
       const media=card.querySelector('img,video')
-      ghost.append(media.cloneNode(false))
-      document.body.append(ghost)
-      card.classList.add('drag-source')
+      let dragging=false
+      const timer=setTimeout(()=>{
+        if (!card.isConnected) return finish(false)
+        dragging=true
+        ghost.append(media.cloneNode(false))
+        document.body.append(ghost)
+        card.classList.add('drag-source')
+        draw()
+      },350)
       function draw(){
         if (!card.isConnected) return finish(false)
         const dy=y<64?-12:y>innerHeight-64?12:0
@@ -355,23 +365,28 @@ function enableSorting(album,trip,url){
         frame=requestAnimationFrame(draw)
       }
       function finish(save){
+        clearTimeout(timer)
         cancelAnimationFrame(frame)
         active=false
         ghost.remove()
         card.classList.remove('drag-source')
         target?.classList.remove('drop-target')
-        grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=null
+        grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null
+        if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId)
         if (save) move(card,target)
       }
-      grip.onpointermove=e=>{x=e.clientX;y=e.clientY}
+      grip.onpointermove=e=>{
+        x=e.clientX;y=e.clientY
+        if (!dragging && Math.hypot(x-event.clientX,y-event.clientY)>9) finish(false)
+      }
       grip.onpointerup=e=>{
+        if (!dragging) return finish(false)
         cancelAnimationFrame(frame)
         x=e.clientX;y=e.clientY
         draw()
         finish(true)
       }
-      grip.onlostpointercapture=()=>finish(false)
-      draw()
+      grip.onpointercancel=grip.onlostpointercapture=()=>finish(false)
     }
   }
 }
