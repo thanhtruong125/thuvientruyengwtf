@@ -86,10 +86,10 @@ module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
     await append(id,{title:b.title.trim(),date:b.date||'',description:b.description?.trim()||''})
     return json(201,{id})
   }
-  const match = p.match(/^\/api\/trips\/([a-f0-9]{40})(?:\/(summary|edit|comment|token|media|[a-f0-9]{40}\.[a-z]+))?$/)
+  const match = p.match(/^\/api\/trips\/([a-f0-9]{40})(?:\/(summary|order|edit|comment|token|media|[a-f0-9]{40}\.[a-z]+))?$/)
   if (!match) return json(404,{error:'Liên kết chuyến đi không hợp lệ.'})
   const [,id,action] = match
-  const [trip,...items] = await entries(id,!!action && action!=='edit')
+  const [trip,...items] = await entries(id,!!action && !['edit','order'].includes(action))
   if (!trip) return json(404,{error:'Không tìm thấy chuyến đi.'})
   const storage = blob?'blob':env.VERCEL?'missing':'local'
   if ((!action || action==='summary') && req.method==='GET') {
@@ -150,7 +150,18 @@ module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
       maximumSizeInBytes:maxSize,addRandomSuffix:false,validUntil:Date.now()+3600000})
     return json(200,{name,pathname,token})
   }
-if (action==='edit') {
+  if (action==='order') {
+    const media=new Set()
+    items.forEach((item,i)=>{if (item.url || item.blobName) media.add(i+1)})
+    if (!Array.isArray(b?.order) || new Set(b.order).size!==b.order.length) return bad()
+    if (b.version!==(trip.version||0) || b.order.length!==media.size ||
+        !b.order.every(index=>media.has(index)) ||
+        !await replaceRow(id,0,trip,{...trip,order:b.order})) {
+      return json(409,{error:'Album đã thay đổi. Hãy tải lại trang trước khi sắp xếp tiếp.'})
+    }
+    return json(200,{version:b.version+1})
+  }
+  if (action==='edit') {
     const index=b?.index
     if (!Number.isSafeInteger(index) || index<0) return bad()
     const old=index===0?trip:items[index-1]

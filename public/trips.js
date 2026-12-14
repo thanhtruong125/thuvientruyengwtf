@@ -207,17 +207,21 @@ function upload(url,refresh){
   }
 }
 
-function content(items,url,refresh){
+function content(items,url,refresh,trip){
   items.forEach((item,i)=>item.index=i+1)
   const media=items.filter(i=>i.url).reverse()
+  const ranks=new Map(trip.order?.map((index,i)=>[index,i]))
+  media.sort((a,b)=>(ranks.get(a.index)??-1)-(ranks.get(b.index)??-1))
   const notes=items.filter(i=>!i.url).reverse()
   const byline=i=>`<b>${esc(i.author)}</b> <small>${stamp(i.time)}</small>`
   app.querySelector('#albumTitle').textContent='Album · '+media.length
-  app.querySelector('.album').innerHTML=media.map(i=>`<figure>${i.video?
+  app.querySelector('.album').innerHTML=media.map(i=>`<figure data-index="${i.index}">
+    ${media.length>1?'<button class="grip" title="Kéo để đổi thứ tự hoặc dùng phím mũi tên" aria-label="Đổi thứ tự bằng phím mũi tên">⠿</button>':''}${i.video?
     `<video controls playsinline preload="metadata" src="${esc(i.url)}"></video>`:
     `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${esc(i.url)}" alt="${esc(i.text||'Ảnh chuyến đi')}"></a>`}
     <figcaption><div class="row"><span>${byline(i)}</span><button class="edit-media">Sửa</button></div><p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
   app.querySelectorAll('.edit-media').forEach((button,i)=>button.onclick=()=>editMedia(url,media[i],refresh))
+  if (media.length>1) enableSorting(app.querySelector('.album'),trip,url)
   app.querySelector('#noteTitle').textContent='Cảm nghĩ · '+notes.length
   app.querySelector('#feed').innerHTML=notes.map(i=>`<article class="line">${byline(i)}<p>${esc(i.text)}</p></article>`).join('')||'<p>Hãy là người đầu tiên kể lại một kỷ niệm.</p>'
 }
@@ -242,15 +246,21 @@ async function open(){
       <a class="back" href="#notes" id="write">Viết cảm nghĩ ↓</a>
       <button id="share">Sao chép liên kết</button></div>
       <p id="notice">Ai có liên kết đều có thể xem, chỉnh sửa chuyến đi, thay tệp và bình luận. Hãy lưu liên kết để mở trên thiết bị khác.</p>
-      <h2 id="albumTitle"></h2><div class="album"></div>
+      <h2 id="albumTitle"></h2><small id="sortStatus" role="status"></small><div class="album"></div>
       <section id="notes"><h2 id="noteTitle"></h2><form>${author()}
       <label>Cảm nghĩ của bạn<textarea name="text" rows="3" required maxlength="2000" placeholder="Khoảnh khắc nào bạn nhớ nhất?"></textarea></label>
       <div role="status" class="error"></div><button class="primary">Gửi bình luận</button></form><div id="feed"></div></section>`
-    content(items,url,refresh)
+    content(items,url,refresh,trip)
     app.querySelector("#edit-trip").onclick=()=>editTrip(trip,id)
     async function refresh(){
       const data=await api(url)
-      if (location.hash==='#'+id) content(data.items,url,refresh)
+      if (location.hash==='#'+id) {
+        if ((data.trip.version||0)!==(trip.version||0)) {
+          Object.assign(trip,data.trip)
+          if (!data.trip.cover) delete trip.cover
+        }
+        content(data.items,url,refresh,trip)
+      }
     }
     app.querySelector('#write').onclick=e=>{
       e.preventDefault()
@@ -275,3 +285,93 @@ async function open(){
 }
 window.onhashchange=open
 open()
+
+function enableSorting(album,trip,url){
+  const status=app.querySelector('#sortStatus')
+  const hint='Kéo nút ⠿ để đổi thứ tự ảnh và video.'
+  status.textContent=hint
+  const cards=()=>Array.from(album.children)
+  let busy=false,active=false
+
+  async function move(card,target){
+    if (!target || card===target || busy) return
+    const list=cards()
+    const from=list.indexOf(card), to=list.indexOf(target)
+    if (from<0 || to<0) return
+    list.splice(from,1)
+    list.splice(to,0,card)
+    const order=list.map(el=>Number(el.dataset.index))
+    busy=true
+    status.textContent='Đang lưu thứ tự…'
+    const controls=app.querySelectorAll('button:not(:disabled)')
+    controls.forEach(el=>el.disabled=true)
+    try {
+      const saved=await api(url+'/order',{order,version:trip.version||0})
+      trip.order=order
+      trip.version=saved.version
+      album.insertBefore(card,from<to?target.nextSibling:target)
+      status.textContent='Đã lưu thứ tự album.'
+    } catch(error) {
+      status.textContent=error.message
+      alert(error.message)
+    } finally {
+      busy=false
+      controls.forEach(el=>el.disabled=false)
+      card.querySelector('.grip').focus({preventScroll:true})
+    }
+  }
+
+  for (const grip of album.querySelectorAll('.grip')){
+    const card=grip.parentElement
+    grip.onkeydown=event=>{
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[event.key]
+      if (!step || active) return
+      event.preventDefault()
+      move(card,cards()[cards().indexOf(card)+step])
+    }
+    grip.onpointerdown=event=>{
+      if (active || busy || event.button!==0 || !event.isPrimary) return
+      active=true
+      grip.setPointerCapture(event.pointerId)
+      const start=card.getBoundingClientRect()
+      let x=event.clientX,y=event.clientY,target,frame
+      const offsetX=x-start.left,offsetY=y-start.top
+      const ghost=document.createElement('div')
+      ghost.className='drag-preview'
+      const media=card.querySelector('img,video')
+      ghost.append(media.cloneNode(false))
+      document.body.append(ghost)
+      card.classList.add('drag-source')
+      function draw(){
+        if (!card.isConnected) return finish(false)
+        const dy=y<64?-12:y>innerHeight-64?12:0
+        if (dy) window.scrollBy(0,dy)
+        ghost.style.left=(x-offsetX*0.35)+'px'
+        ghost.style.top=(y-offsetY*0.35)+'px'
+        target?.classList.remove('drop-target')
+        target=document.elementFromPoint(x,y)?.closest('figure')
+        if (target?.parentElement!==album || target===card) target=null
+        target?.classList.add('drop-target')
+        frame=requestAnimationFrame(draw)
+      }
+      function finish(save){
+        cancelAnimationFrame(frame)
+        active=false
+        ghost.remove()
+        card.classList.remove('drag-source')
+        target?.classList.remove('drop-target')
+        grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=null
+        if (save) move(card,target)
+      }
+      grip.onpointermove=e=>{x=e.clientX;y=e.clientY}
+      grip.onpointerup=e=>{
+        cancelAnimationFrame(frame)
+        x=e.clientX;y=e.clientY
+        draw()
+        finish(true)
+      }
+      grip.onlostpointercapture=()=>finish(false)
+      draw()
+    }
+  }
+}

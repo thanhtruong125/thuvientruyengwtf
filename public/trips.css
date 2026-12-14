@@ -31,3 +31,10 @@ textarea{resize:vertical}
 .entry .excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .edit-media{padding:6px 11px}
 @media(max-width:520px){.entry{padding:12px}.entry img{aspect-ratio:1}}
+.album figure{position:relative}
+.grip{position:absolute;z-index:1;top:10px;left:10px;display:grid;place-items:center;width:44px;height:44px;font-size:26px;line-height:1;padding:0;box-shadow:0 2px 8px #0003;cursor:grab;touch-action:none;user-select:none}
+.grip:active{cursor:grabbing}
+.drag-source{opacity:.45}
+.drop-target{outline:3px solid var(--green);outline-offset:3px}
+.drag-preview{position:fixed;z-index:100;pointer-events:none;box-shadow:0 5px 18px #0004;border-radius:12px;overflow:hidden;background:var(--paper);transform:rotate(-4deg)}
+.drag-preview img,.drag-preview video{display:block;width:112px;height:86px;object-fit:cover}
