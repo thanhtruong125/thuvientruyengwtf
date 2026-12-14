@@ -1,0 +1,190 @@
+const app = document.querySelector('#app')
+const dialog = document.querySelector('dialog')
+const form = dialog.querySelector('form')
+const theme = document.querySelector('#theme')
+document.body.classList.toggle('dark',localStorage.theme==='dark')
+theme.onclick = () => localStorage.theme = document.body.classList.toggle('dark')?'dark':'light'
+const esc = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const stamp = time => new Date(time).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})
+const author = () => '<label>Tên của bạn<input required maxlength="60" name="author" value="'+esc(localStorage.tripName||'')+'"></label>'
+const prefix = 'gwtf.trip.'
+const base = '/api/trips'
+const previewUrls = []
+function freePreviews(){
+  for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url)
+}
+dialog.onclose = freePreviews
+
+async function api(url,data){
+  const options = data instanceof File ? {method:'PUT',body:data} :
+    data ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)} : {}
+  const response = await fetch(url,options)
+  const result = await response.json()
+  if (!response.ok) throw Error(result.error)
+  return result
+}
+
+function bind(target,submit){
+  target.onsubmit = async event=>{
+    event.preventDefault()
+    const status = target.querySelector('[role=status]')
+    const controls = [...target.querySelectorAll('input,textarea,button')]
+    const values = Object.fromEntries(new FormData(target))
+    if (values.author!==undefined) {
+      values.author=values.author.trim()
+      if (!values.author) return status.textContent='Vui lòng nhập tên.'
+      localStorage.tripName=values.author
+    }
+    controls.forEach(c=>c.disabled=true)
+    status.textContent='Đang lưu…'
+    try {
+      await submit(values,status)
+      status.textContent=''
+    } catch(error) {
+      status.textContent=error.message
+    } finally {
+      controls.forEach(c=>c.disabled=false)
+    }
+  }
+}
+function modal(title,html,button,submit){
+  form.innerHTML=`<h2>${title}</h2>${html}<div role="status" class="error"></div>
+    <div class="row"><button type="button">Huỷ</button><button class="primary">${button}</button></div>`
+  form.querySelector('button').onclick=()=>dialog.close()
+  dialog.oncancel=e=>{if(form.querySelector('button').disabled)e.preventDefault()}
+  bind(form,async (values,status)=>{
+    await submit(values,status)
+    dialog.close()
+  })
+  dialog.showModal()
+}
+
+function list(){
+  document.title='Chuyến đi · GWTF Hub'
+  const links=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&/^[a-f0-9]{40}$/.test(k.slice(prefix.length)))
+    .map(k=>({id:k.slice(prefix.length),...JSON.parse(localStorage[k])})).sort((a,b)=>b.time-a.time)
+  app.innerHTML=`<a class="back" href="/">← GWTF Hub</a><div class="row"><h1>Chuyến đi</h1>
+    <button class="primary">+ Tạo chuyến đi</button></div>
+    <p>Các chuyến đi bạn đã mở trên trình duyệt này.</p>
+    ${links.map(t=>`<a class="entry row" href="#${t.id}"><span>${esc(t.title)}<br><small>${esc(t.date)}</small></span>↗</a>`).join('')||
+    '<section id="empty"><svg viewBox="0 0 100 70" fill="none" stroke="currentColor" stroke-width="3"><circle cx="72" cy="18" r="10"/><path d="M5 61 37 9 70 61ZM56 39l10-9 28 31H70M25 29l9 3 5-6 8 5"/></svg><h2>Chuyến đi đầu tiên</h2><p>Tạo một album rồi gửi liên kết để cả nhóm cùng thêm ảnh, video và kể lại kỷ niệm.</p></section>'}`
+  app.querySelector('button').onclick=()=>modal('Tạo chuyến đi',`
+    <label>Tên chuyến đi<input name="title" required maxlength="120" placeholder="Cuối tuần ở Đà Lạt"></label>
+    <label>Ngày khởi hành<input name="date" type="date"></label>`,'Tạo chuyến đi',async data=>{
+      if (!data.title.trim()) throw Error('Vui lòng nhập tên chuyến đi.')
+      const {id}=await api(base,data)
+      location.hash=id
+    })
+}
+
+function upload(url,refresh){
+  modal('Thêm ảnh và video',`${author()}
+    <label>Chọn một hoặc nhiều tệp<input type="file" multiple required accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label>
+    <small>Tối đa 200 MB mỗi tệp. Người có liên kết tệp có thể xem nội dung.</small>
+    <div id="drafts"></div>`,'Đăng lên album',async ({author},status)=>{
+      const rows=[...drafts.children]
+      if (!rows.length) throw Error('Hãy chọn ảnh hoặc video.')
+      for (const [i,row] of rows.entries()){
+        const file=row.file
+        if (file.size>200*1024*1024 || !file.size) throw Error(file.name+' phải có dung lượng từ 1 byte đến 200 MB.')
+        status.textContent=`Đang tải ${i+1}/${rows.length} · ${file.name}`
+        if (!row.uploaded){
+          const info=await api(url+'/token',{type:file.type})
+          if (info.token){
+            const {put}=await import('./blob-client.js')
+            await put(info.pathname,file,{access:'public',token:info.token,contentType:file.type,
+              multipart:file.size>8*1024*1024,onUploadProgress:e=>{
+                status.textContent=`Tệp ${i+1}/${rows.length} · ${Math.round(e.percentage)}%`
+              }})
+          } else await api(url+'/'+info.name,file)
+          row.uploaded=info.name
+        }
+        await api(url+'/media',{author,text:row.querySelector('textarea').value,name:row.uploaded})
+        row.remove()
+      }
+      await refresh()
+    })
+  const drafts=form.querySelector('#drafts')
+  form.querySelector('[type=file]').onchange=event=>{
+    freePreviews()
+    drafts.replaceChildren()
+    for (const file of event.target.files){
+      const row=document.createElement('div')
+      row.className='draft'
+      row.file=file
+      const preview=document.createElement(file.type.startsWith('video/')?'video':'img')
+      preview.src=URL.createObjectURL(file)
+      previewUrls.push(preview.src)
+      preview.controls=true
+      const caption=document.createElement('textarea')
+      caption.maxLength=2000
+      caption.placeholder='Chú thích cho '+file.name
+      row.append(preview,caption)
+      drafts.append(row)
+    }
+  }
+}
+
+function content(items){
+  const media=items.filter(i=>i.url).reverse()
+  const notes=items.filter(i=>!i.url).reverse()
+  const byline=i=>`<b>${esc(i.author)}</b> <small>${stamp(i.time)}</small>`
+  app.querySelector('#albumTitle').textContent='Album · '+media.length
+  app.querySelector('.album').innerHTML=media.map(i=>`<figure>${i.video?
+    `<video controls playsinline preload="metadata" src="${esc(i.url)}"></video>`:
+    `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${esc(i.url)}" alt="${esc(i.text||'Ảnh chuyến đi')}"></a>`}
+    <figcaption>${byline(i)}<p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
+  app.querySelector('#noteTitle').textContent='Cảm nghĩ · '+notes.length
+  app.querySelector('#feed').innerHTML=notes.map(i=>`<article class="line">${byline(i)}<p>${esc(i.text)}</p></article>`).join('')||'<p>Hãy là người đầu tiên kể lại một kỷ niệm.</p>'
+}
+
+async function open(){
+  dialog.close()
+  const id=location.hash.slice(1)
+  if (!/^[a-f0-9]{40}$/.test(id)) return list()
+  const url=base+'/'+id
+  app.innerHTML='<p>Đang mở chuyến đi…</p>'
+  try {
+    const {trip,items,storage}=await api(url)
+    if (location.hash!=='#'+id) return
+    const date=trip.date.split('-').reverse().join('/')
+    localStorage[prefix+id]=JSON.stringify({...trip,date})
+    document.title=trip.title+' · GWTF Hub'
+    app.innerHTML=`<a href="#" class="back">← Chuyến đi</a>
+      <h1>${esc(trip.title)}</h1><p>${esc(date)}</p>
+      <div class="row" id="actions"><button class="primary" id="upload">+ Ảnh và video</button>
+      <a class="back" href="#notes" id="write">Viết cảm nghĩ ↓</a>
+      <button id="share">Sao chép liên kết</button></div>
+      <p id="notice">Ai có liên kết đều có thể xem, đăng tệp và bình luận. Hãy lưu liên kết để mở trên thiết bị khác.</p>
+      <h2 id="albumTitle"></h2><div class="album"></div>
+      <section id="notes"><h2 id="noteTitle"></h2><form>${author()}
+      <label>Cảm nghĩ của bạn<textarea name="text" rows="3" required maxlength="2000" placeholder="Khoảnh khắc nào bạn nhớ nhất?"></textarea></label>
+      <div role="status" class="error"></div><button class="primary">Gửi bình luận</button></form><div id="feed"></div></section>`
+    content(items)
+    async function refresh(){
+      const data=await api(url)
+      if (location.hash==='#'+id) content(data.items)
+    }
+    app.querySelector('#write').onclick=e=>{
+      e.preventDefault()
+      app.querySelector('#notes').scrollIntoView()
+      app.querySelector('#notes textarea').focus()
+    }
+    app.querySelector('#upload').onclick=()=>storage==='missing'?alert('Cần kết nối Vercel Blob để tải tệp.'):upload(url,refresh)
+    app.querySelector('#share').onclick=async e=>{
+      try {await navigator.clipboard.writeText(location.href);e.target.textContent='Đã sao chép'}
+      catch {prompt('Liên kết chuyến đi',location.href)}
+    }
+    const notes=app.querySelector('#notes form')
+    bind(notes,async data=>{
+      if (!data.text.trim()) throw Error('Hãy nhập cảm nghĩ của bạn.')
+      await api(url+'/comment',data)
+      notes.elements.text.value=''
+      await refresh()
+    })
+  } catch(error){
+    if(location.hash==='#'+id) app.innerHTML='<a href="#" class="back">← Chuyến đi</a><p class="error">'+esc(error.message)+'</p>'
+  }
+}
+window.onhashchange=open
+open()

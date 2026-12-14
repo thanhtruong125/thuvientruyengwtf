@@ -134,6 +134,9 @@ if(audioAsset&&(req.method==='GET'||req.method==='HEAD')){
   if(!stat?.isFile()||!stat.size)return json(404,{error:'Not found'});
   return serveAudio(req,res,target,audioFormats[format].type,stat.size);
 }
+if(p==='/api/trips'||p.startsWith('/api/trips/')){
+  return await require('./trips')(req,res,p,json,bodyJSON,serveAudio);
+}
 if(p==='/api/groups'&&req.method==='POST'){
   return await groups(await bodyJSON(req,1024*1024),json);
 }

@@ -3,12 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "esbuild trip-upload.js --bundle --format=esm --minify --outfile=public/blob-client.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
+    "@vercel/blob": "2.4.0",
     "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

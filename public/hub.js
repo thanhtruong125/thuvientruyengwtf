@@ -221,11 +221,13 @@ function render() {
       <circle cx="190" cy="90" r="75" fill="#fff" opacity=".33" stroke="none"/>
       <path d="M72 50v20m-10-10h20m218 54v16m-8-8h16"/>${art}</svg>
       <div><h2>${title}<span>↗</span></h2><p>${desc}</p></div></a>`
-    app.innerHTML = `<h1>GWTF Hub</h1><p>Góc chung của nhóm bạn</p><div class="grid">
+    app.innerHTML = `<h1>GWTF Hub</h1><p>Góc chung của nhóm bạn</p><div class="grid hub-tiles">
       ${tile('/index.html','Thư viện truyện','Đọc truyện và cùng nhau bình luận.',
       '<path fill="currentColor" d="M113 61h154v80H113z"/><path fill="#fffaf0" d="M190 58Q160 37 120 47v81q40-10 70 11 30-21 70-11V47q-40-10-70 11v81"/><path d="M137 69q16-3 35 4m-35 15q16-3 35 4m36-19q18-7 34-4m-34 23q18-7 34-4"/>')}
       ${tile('#chia-tien','Chia tiền nhóm','Ghi khoản chi, xem ai cần chuyển cho ai.',
       '<g transform="rotate(-10 190 90)"><rect x="112" y="51" width="156" height="80" rx="9" fill="currentColor"/><rect x="112" y="42" width="156" height="80" rx="9" fill="#fffaf0"/><circle cx="190" cy="82" r="27"/><path d="M132 82h9m98 0h9"/></g><circle cx="241" cy="115" r="30" fill="#ffda83"/><path d="M228 115h26m-13-11v1m0 20v1"/>')}
+      ${tile('/trips.html','Chuyến đi','Lưu ảnh, video và cảm nghĩ sau mỗi chuyến đi.',
+      '<circle cx="231" cy="54" r="20" fill="#ffc577"/><path fill="#fffaf0" d="M94 134l70-100 70 100Z"/><path d="m139 70 16 6 10-11 10 11 15-5"/><path fill="#91bbac" d="m174 134 53-65 59 65Z"/><path d="M88 134h204m-186-17V78m-13 18 13-18 12 17"/>')}
       </div>`
     return
   }

@@ -1,0 +1,106 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const {randomBytes} = require('node:crypto')
+const {pipeline} = require('node:stream/promises')
+const env = process.env
+const remote = !!(env.VERCEL || env.REDIS_URL || env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL)
+const redis = require('./redis-client')()
+const dir = path.join(__dirname,'.runtime','trips')
+const blob = !!env.BLOB_READ_WRITE_TOKEN
+const types = {jpg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'}
+const maxSize = 200*1024*1024
+const nonce = () => randomBytes(20).toString('hex')
+const text = (value,max) => typeof value==='string' && value.trim() && value.length<=max
+const key = id => 'gwtf:trips:v1:'+id
+
+async function entries(id,firstOnly=false) {
+  if (remote) {
+    try {
+      const rows = await redis(['LRANGE',key(id),0,firstOnly?0:-1])
+      return rows.map(row=>JSON.parse(row))
+    } catch { throw Object.assign(Error('Không đọc được chuyến đi từ Redis.'),{status:503}) }
+  }
+  const file = path.join(dir,id+'.jsonl')
+  if (!fs.existsSync(file)) return []
+  const rows = fs.readFileSync(file,'utf8').trim().split('\n')
+  return (firstOnly?rows.slice(0,1):rows).map(row=>JSON.parse(row))
+}
+
+async function append(id,item) {
+  const data = JSON.stringify({...item,time:Date.now()})
+  if (remote) {
+    try { await redis(['RPUSH',key(id),data]) }
+    catch { throw Object.assign(Error('Không ghi được chuyến đi vào Redis.'),{status:503}) }
+  } else {
+    fs.mkdirSync(dir,{recursive:true})
+    fs.appendFileSync(path.join(dir,id+'.jsonl'),data+'\n')
+  }
+}
+
+module.exports = async function trips(req,res,p,json,bodyJSON,serveFile) {
+  const bad = message=>json(400,{error:message || 'Dữ liệu không hợp lệ.'})
+  if (p==='/api/trips' && req.method==='POST') {
+    const b = await bodyJSON(req,8192)
+    if (!text(b?.title,120) || (b.date && (typeof b.date!=='string' || !/^\d{4}-\d\d-\d\d$/.test(b.date)))) return bad()
+    const id = nonce()
+    await append(id,{title:b.title.trim(),date:b.date||''})
+    return json(201,{id})
+  }
+  const match = p.match(/^\/api\/trips\/([a-f0-9]{40})(?:\/(comment|token|media|[a-f0-9]{40}\.[a-z]+))?$/)
+  if (!match) return json(404,{error:'Liên kết chuyến đi không hợp lệ.'})
+  const [,id,action] = match
+  const [trip,...items] = await entries(id,!!action)
+  if (!trip) return json(404,{error:'Không tìm thấy chuyến đi.'})
+  const storage = blob?'blob':env.VERCEL?'missing':'local'
+  if (!action && req.method==='GET') return json(200,{trip,items,storage})
+  if (action?.includes('.') && storage==='local') {
+    const type = types[action.split('.')[1]]
+    if (!type) return bad()
+    const file = path.join(dir,id,action)
+    if (req.method==='GET' || req.method==='HEAD') {
+      const stat = fs.statSync(file,{throwIfNoEntry:false})
+      if (!stat) return json(404,{error:'Không tìm thấy tệp.'})
+      return serveFile(req,res,file,type,stat.size)
+    }
+    if (req.method==='PUT') {
+      const size = Number(req.headers['content-length'])
+      if (!size || size>maxSize || req.headers['content-type']!==type) return bad('Tệp không hợp lệ hoặc lớn hơn 200 MB.')
+      fs.mkdirSync(path.dirname(file),{recursive:true})
+      await pipeline(req,fs.createWriteStream(file,{flags:'wx'}))
+      return json(201,{})
+    }
+  }
+  if (req.method!=='POST') return json(405,{error:'Yêu cầu không hợp lệ.'})
+  const b = await bodyJSON(req,16384)
+  if (action==='token') {
+    const ext = Object.keys(types).find(k=>types[k]===b?.type)
+    if (!ext) return bad('Định dạng tệp chưa được hỗ trợ.')
+    if (storage==='missing') return json(503,{error:'Cần kết nối Vercel Blob để tải tệp.'})
+    const name = nonce()+'.'+ext
+    if (!blob) return json(200,{name})
+    const pathname = 'trips/'+id+'/'+name
+    const {generateClientTokenFromReadWriteToken} = require('@vercel/blob/client')
+    const token = await generateClientTokenFromReadWriteToken({pathname,allowedContentTypes:[b.type],
+      maximumSizeInBytes:maxSize,addRandomSuffix:false,validUntil:Date.now()+3600000})
+    return json(200,{name,pathname,token})
+  }
+  if (!text(b?.author,60) || typeof b.text!=='string' || b.text.length>2000) return bad()
+  const item = {author:b.author.trim(),text:b.text.trim()}
+  if (action==='comment' && item.text) {
+    await append(id,item)
+  } else if (action==='media' && typeof b.name==='string' && /^[a-f0-9]{40}\.[a-z]+$/.test(b.name)) {
+    const type = types[b.name.split('.')[1]]
+    if (!type) return bad()
+    if (blob) {
+      const info = await require('@vercel/blob').head('trips/'+id+'/'+b.name)
+      if (info.contentType!==type || info.size>maxSize) return bad()
+      item.url = info.url
+    } else {
+      if (storage!=='local' || !fs.existsSync(path.join(dir,id,b.name))) return bad()
+      item.url = '/api/trips/'+id+'/'+b.name
+    }
+    item.video = type.startsWith('video/')
+    await append(id,item)
+  } else return bad()
+  return json(201,{})
+}
