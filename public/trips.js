@@ -68,13 +68,107 @@ function list(){
     <p>Các chuyến đi bạn đã mở trên trình duyệt này.</p>
     ${links.map(t=>`<a class="entry row" href="#${t.id}"><span>${esc(t.title)}<br><small>${esc(t.date)}</small></span>↗</a>`).join('')||
     '<section id="empty"><svg viewBox="0 0 100 70" fill="none" stroke="currentColor" stroke-width="3"><circle cx="72" cy="18" r="10"/><path d="M5 61 37 9 70 61ZM56 39l10-9 28 31H70M25 29l9 3 5-6 8 5"/></svg><h2>Chuyến đi đầu tiên</h2><p>Tạo một album rồi gửi liên kết để cả nhóm cùng thêm ảnh, video và kể lại kỷ niệm.</p></section>'}`
-  app.querySelector('button').onclick=()=>modal('Tạo chuyến đi',`
-    <label>Tên chuyến đi<input name="title" required maxlength="120" placeholder="Cuối tuần ở Đà Lạt"></label>
-    <label>Ngày khởi hành<input name="date" type="date"></label>`,'Tạo chuyến đi',async data=>{
+app.querySelector('button').onclick=()=>editTrip()
+  for (const card of app.querySelectorAll('.entry')) {
+    api(base+'/'+card.hash.slice(1)+'/summary').then(({trip})=>{
+      card.innerHTML=`${trip.cover?`<img src="${esc(trip.cover.url)}" alt="">`:''}
+        <span>${esc(trip.title)}<small>${esc(trip.date.split('-').reverse().join('/'))}</small>
+        <small class="excerpt">${esc(trip.description||'')}</small></span>↗`
+    }).catch(()=>{})
+  }
+}
+
+const images='image/jpeg,image/png,image/webp,image/gif'
+const formats=images+',video/mp4,video/webm,video/quicktime'
+function preview(file,url,video=false){
+  const area=form.querySelector('.preview')
+  area.replaceChildren()
+  if (!file && !url) return
+  const view=document.createElement((file?file.type.startsWith('video/'):video)?'video':'img')
+  view.controls=true
+  view.src=file?URL.createObjectURL(file):url
+  if (file) previewUrls.push(view.src)
+  area.append(view)
+}
+
+async function sendFile(url,file,status,label='Đang tải tệp'){
+  if (!file.size || file.size>200*1024*1024) throw Error('Chọn tệp từ 1 byte đến 200 MB.')
+  status.textContent=label
+  const info=await api(url+'/token',{type:file.type})
+  if (info.private || info.token){
+    const {put,uploadPresigned}=await import('./blob-client.js?v=private')
+    const send=info.private?uploadPresigned:put
+    const options=info.private?{access:'private',handleUploadUrl:url+'/token'}:{access:'public',token:info.token}
+    await send(info.pathname,file,{...options,contentType:file.type,
+      multipart:file.size>8*1024*1024,onUploadProgress:e=>{
+        status.textContent=label+' · '+Math.round(e.percentage)+'%'
+      }})
+  } else await api(url+'/'+info.name,file)
+  return info.name
+}
+
+function editTrip(trip={},id){
+  const creating=!id
+  modal(creating?'Tạo chuyến đi':'Sửa chuyến đi',`
+    <label>Tên chuyến đi<input name="title" required maxlength="120" value="${esc(trip.title||'')}" placeholder="Cuối tuần ở Đà Lạt"></label>
+    <label>Ngày khởi hành<input name="date" type="date" value="${esc(trip.date||'')}"></label>
+    <label>Mô tả<textarea name="description" maxlength="2000" rows="3" placeholder="Những điều đáng nhớ…">${esc(trip.description||'')}</textarea></label>
+    <label>Ảnh bìa<input type="file" accept="${images}"></label>
+    <div class="preview"></div>
+    ${trip.cover?'<label class="check"><input type="checkbox" name="removeCover">Gỡ ảnh bìa</label>':''}`,
+    creating?'Tạo chuyến đi':'Lưu thay đổi',async(data,status)=>{
       if (!data.title.trim()) throw Error('Vui lòng nhập tên chuyến đi.')
-      const {id}=await api(base,data)
-      location.hash=id
+      const file=picker.files[0]
+      if (file && (!images.split(',').includes(file.type)||!file.size||file.size>200*1024*1024)) throw Error('Chọn ảnh JPEG, PNG, WebP hoặc GIF tối đa 200 MB.')
+      if (!id) {
+        id=(await api(base,data)).id
+        localStorage[prefix+id]=JSON.stringify({title:data.title,date:data.date,time:Date.now()})
+      }
+      const url=base+'/'+id
+      if (!creating || file || createdWithFailedCover) {
+        createdWithFailedCover=true
+        const name=file?await sendFile(url,file,status):undefined
+        await api(url+'/edit',{...data,index:0,version:trip.version||0,name,removeCover:!!data.removeCover})
+      }
+      if (creating) location.hash=id
+      else {
+        const draft=new FormData(app.querySelector('#notes form'))
+        await open()
+        const notes=app.querySelector('#notes form')
+        if (notes && location.hash==='#'+id) {
+          notes.elements.author.value=draft.get('author')
+          notes.elements.text.value=draft.get('text')
+        }
+      }
     })
+  let createdWithFailedCover=false
+  const picker=form.querySelector('[type=file]')
+  const remove=form.elements.removeCover
+  preview(null,trip.cover?.url)
+  picker.onchange=()=>{
+    if(remove) remove.checked=false
+    preview(picker.files[0],trip.cover?.url)
+  }
+  if(remove) remove.onchange=()=>{
+    picker.value=''
+    preview(null,remove.checked?null:trip.cover.url)
+  }
+}
+
+function editMedia(url,item,refresh){
+  modal('Sửa ảnh hoặc video',`
+    <div class="preview"></div>
+    <label>Thay tệp (tuỳ chọn)<input type="file" accept="${formats}"></label>
+    <label>Chú thích<textarea name="text" rows="4" maxlength="2000">${esc(item.text)}</textarea></label>`,
+    'Lưu thay đổi',async({text},status)=>{
+      const file=picker.files[0]
+      const name=file?await sendFile(url,file,status):undefined
+      await api(url+'/edit',{index:item.index,version:item.version||0,name,text})
+      await refresh()
+    })
+  const picker=form.querySelector('[type=file]')
+  picker.onchange=()=>preview(picker.files[0],item.url,item.video)
+  picker.onchange()
 }
 
 function upload(url,refresh){
@@ -86,21 +180,7 @@ function upload(url,refresh){
       if (!rows.length) throw Error('Hãy chọn ảnh hoặc video.')
       for (const [i,row] of rows.entries()){
         const file=row.file
-        if (file.size>200*1024*1024 || !file.size) throw Error(file.name+' phải có dung lượng từ 1 byte đến 200 MB.')
-        status.textContent=`Đang tải ${i+1}/${rows.length} · ${file.name}`
-        if (!row.uploaded){
-          const info=await api(url+'/token',{type:file.type})
-          if (info.private || info.token){
-            const {put,uploadPresigned}=await import('./blob-client.js?v=private')
-            const send=info.private?uploadPresigned:put
-            const options=info.private?{access:'private',handleUploadUrl:url+'/token'}:{access:'public',token:info.token}
-            await send(info.pathname,file,{...options,contentType:file.type,
-              multipart:file.size>8*1024*1024,onUploadProgress:e=>{
-                status.textContent=`Tệp ${i+1}/${rows.length} · ${Math.round(e.percentage)}%`
-              }})
-          } else await api(url+'/'+info.name,file)
-          row.uploaded=info.name
-        }
+        row.uploaded??=await sendFile(url,file,status,`Tệp ${i+1}/${rows.length} · ${file.name}`)
         await api(url+'/media',{author,text:row.querySelector('textarea').value,name:row.uploaded})
         row.remove()
       }
@@ -127,7 +207,8 @@ function upload(url,refresh){
   }
 }
 
-function content(items){
+function content(items,url,refresh){
+  items.forEach((item,i)=>item.index=i+1)
   const media=items.filter(i=>i.url).reverse()
   const notes=items.filter(i=>!i.url).reverse()
   const byline=i=>`<b>${esc(i.author)}</b> <small>${stamp(i.time)}</small>`
@@ -135,7 +216,8 @@ function content(items){
   app.querySelector('.album').innerHTML=media.map(i=>`<figure>${i.video?
     `<video controls playsinline preload="metadata" src="${esc(i.url)}"></video>`:
     `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${esc(i.url)}" alt="${esc(i.text||'Ảnh chuyến đi')}"></a>`}
-    <figcaption>${byline(i)}<p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
+    <figcaption><div class="row"><span>${byline(i)}</span><button class="edit-media">Sửa</button></div><p>${esc(i.text)}</p></figcaption></figure>`).join('')||'<p>Chưa có ảnh hoặc video.</p>'
+  app.querySelectorAll('.edit-media').forEach((button,i)=>button.onclick=()=>editMedia(url,media[i],refresh))
   app.querySelector('#noteTitle').textContent='Cảm nghĩ · '+notes.length
   app.querySelector('#feed').innerHTML=notes.map(i=>`<article class="line">${byline(i)}<p>${esc(i.text)}</p></article>`).join('')||'<p>Hãy là người đầu tiên kể lại một kỷ niệm.</p>'
 }
@@ -150,22 +232,25 @@ async function open(){
     const {trip,items,storage}=await api(url)
     if (location.hash!=='#'+id) return
     const date=trip.date.split('-').reverse().join('/')
-    localStorage[prefix+id]=JSON.stringify({...trip,date})
+    localStorage[prefix+id]=JSON.stringify({title:trip.title,date,time:trip.time})
     document.title=trip.title+' · GWTF Hub'
     app.innerHTML=`<a href="#" class="back">← Chuyến đi</a>
-      <h1>${esc(trip.title)}</h1><p>${esc(date)}</p>
+      ${trip.cover?`<img class="cover" src="${esc(trip.cover.url)}" alt="Ảnh bìa chuyến đi">`:''}
+      <div class="row"><h1>${esc(trip.title)}</h1><button id="edit-trip">Sửa chuyến đi</button></div>
+      <p>${esc(date)}</p><p class="description">${esc(trip.description||'')}</p>
       <div class="row" id="actions"><button class="primary" id="upload">+ Ảnh và video</button>
       <a class="back" href="#notes" id="write">Viết cảm nghĩ ↓</a>
       <button id="share">Sao chép liên kết</button></div>
-      <p id="notice">Ai có liên kết đều có thể xem, đăng tệp và bình luận. Hãy lưu liên kết để mở trên thiết bị khác.</p>
+      <p id="notice">Ai có liên kết đều có thể xem, chỉnh sửa chuyến đi, thay tệp và bình luận. Hãy lưu liên kết để mở trên thiết bị khác.</p>
       <h2 id="albumTitle"></h2><div class="album"></div>
       <section id="notes"><h2 id="noteTitle"></h2><form>${author()}
       <label>Cảm nghĩ của bạn<textarea name="text" rows="3" required maxlength="2000" placeholder="Khoảnh khắc nào bạn nhớ nhất?"></textarea></label>
       <div role="status" class="error"></div><button class="primary">Gửi bình luận</button></form><div id="feed"></div></section>`
-    content(items)
+    content(items,url,refresh)
+    app.querySelector("#edit-trip").onclick=()=>editTrip(trip,id)
     async function refresh(){
       const data=await api(url)
-      if (location.hash==='#'+id) content(data.items)
+      if (location.hash==='#'+id) content(data.items,url,refresh)
     }
     app.querySelector('#write').onclick=e=>{
       e.preventDefault()

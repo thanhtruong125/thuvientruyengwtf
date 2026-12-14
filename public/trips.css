@@ -19,3 +19,15 @@ textarea{resize:vertical}
 #empty{text-align:center;padding:48px 20px}
 #empty svg{width:90px;color:var(--green)}
 @media(max-width:520px){main{padding-top:20px}#actions{gap:8px}#actions button{flex-grow:1}}
+.cover,.preview img,.preview video{display:block;width:100%;border-radius:16px;object-fit:cover}
+.cover{height:clamp(170px,34vw,360px);margin-top:22px}
+.preview:empty{display:none}
+.preview img,.preview video{max-height:210px;object-fit:contain;background:var(--bg)}
+.description{white-space:pre-wrap;color:var(--ink)}
+.entry{flex-wrap:nowrap}
+.entry img{width:clamp(75px,20vw,170px);aspect-ratio:1.5;object-fit:cover;border-radius:10px}
+.entry span{flex:1;min-width:0}
+.entry small{display:block;font-weight:400;margin-top:4px}
+.entry .excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.edit-media{padding:6px 11px}
+@media(max-width:520px){.entry{padding:12px}.entry img{aspect-ratio:1}}
