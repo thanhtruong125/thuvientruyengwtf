@@ -1,0 +1,142 @@
+import {settle} from './settle.js'
+
+const app = document.querySelector('#app')
+const dialog = document.querySelector('dialog')
+const form = dialog.querySelector('form')
+const theme = document.querySelector('#theme')
+document.body.classList.toggle('dark',localStorage.theme==='dark')
+theme.onclick = () => localStorage.theme = document.body.classList.toggle('dark')?'dark':'light'
+const money = n => n.toLocaleString('vi-VN')+' ₫'
+const esc = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const key = 'gwtf.groups.v1'
+let groups = JSON.parse(localStorage.getItem(key)||'[]')
+
+function save(next) {
+  localStorage.setItem(key,JSON.stringify(next))
+  groups = next
+  dialog.close()
+  render()
+}
+
+function modal(title,fields,submit,action) {
+  form.innerHTML = `<h2>${title}</h2>${fields}<div role="alert" class="error"></div>
+    <div class="row"><button type="button" id="cancel">Huỷ</button><button class="primary">${submit}</button></div>`
+  form.querySelector('#cancel').onclick = () => dialog.close()
+  form.onsubmit = event => {
+    event.preventDefault()
+    try { action(new FormData(form)) }
+    catch (e) { form.querySelector('.error').textContent = e.message }
+  }
+  dialog.showModal()
+}
+
+function createGroup() {
+  modal('Tạo cuộc chia tiền',`
+    <label>Tên cuộc chia<input required name="title" maxlength="100" placeholder="Du lịch Đà Lạt"></label>
+    <label>Thành viên<textarea required rows="4" name="people" placeholder="An, Bình, Chi"></textarea></label>
+    <small>Nhập mỗi tên trên một dòng hoặc cách nhau bằng dấu phẩy.</small>`,'Tạo cuộc chia',data => {
+    const people = data.get('people').split(/[,\n]/).map(s=>s.trim()).filter(Boolean)
+    const title = data.get('title').trim()
+    if (!title || people.length<2) throw Error('Nhập tên cuộc chia và ít nhất hai thành viên.')
+    if (new Set(people.map(s=>s.normalize().toLowerCase())).size!==people.length) throw Error('Mỗi thành viên cần một tên riêng.')
+    const id = Date.now().toString()
+    save([{id,title,people,expenses:[]},...groups])
+    location.hash = 'chia-tien/'+id
+  })
+}
+
+function editExpense(group,index) {
+  const {people,expenses} = group
+  const old = expenses[index]
+  modal(old?'Sửa khoản chi':'Thêm khoản chi',`
+    <label>Khoản chi<input required maxlength="100" name="title" placeholder="Ăn tối"></label>
+    <label>Số tiền (₫)<input required name="amount" inputmode="numeric" placeholder="250.000"></label>
+    <label>Người chi<select name="payer">${people.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('')}</select></label>
+    <fieldset><legend>Chia đều cho</legend><div class="row">${people.map((p,i)=>`
+      <label class="check"><input type="checkbox" name="members" value="${i}" ${!old||old.members.includes(i)?'checked':''}>${esc(p)}</label>`).join('')}</div></fieldset>
+    <small>Đồng lẻ được chia lần lượt từ đầu danh sách đã chọn, mỗi người thêm 1 ₫.</small>
+    ${old?'<button type="button" class="error" id="remove">Xoá khoản chi</button>':''}`,'Lưu khoản chi',data=>{
+    const title = data.get('title').trim()
+    const raw = data.get('amount').trim()
+    const amount = Number(raw.replaceAll('.',''))
+    const members = data.getAll('members').map(Number)
+    if (!title || !/^(\d+|\d{1,3}(\.\d{3})+)$/.test(raw) || !Number.isSafeInteger(amount) || amount<=0)
+      throw Error('Nhập tên và số tiền nguyên dương bằng đồng.')
+    if (!members.length) throw Error('Chọn ít nhất một người chia.')
+    const next = expenses.slice()
+    next[index] = {title,amount,payer:Number(data.get('payer')),members}
+    update(next)
+  })
+  function update(next) {
+    const changed = {...group,expenses:next}
+    settle(changed)
+    save(groups.map(g=>g===group?changed:g))
+  }
+  if (old) {
+    form.elements.title.value = old.title
+    form.elements.amount.value = old.amount.toLocaleString('vi-VN')
+    form.elements.payer.value = old.payer
+    form.querySelector('#remove').onclick = () => {
+      if (confirm('Xoá khoản chi này?')) update(expenses.filter((_,i)=>i!==index))
+    }
+  }
+}
+
+function detail(group) {
+  const {people,expenses,title} = group
+  const {total,balances,transfers} = settle(group)
+  const lines = transfers.map(t=>`${t.from} → ${t.to}  ${money(t.amount)}`)
+  app.innerHTML = `<a class="back" href="#chia-tien">← Các cuộc chia</a>
+    <h1>${esc(title)}</h1><div class="row"><span>${people.length} người · Tổng chi <strong>${money(total)}</strong></span>
+    <button class="primary" id="add">+ Thêm khoản chi</button></div>
+    <div class="grid"><section><h2>Khoản chi (${expenses.length})</h2>
+    ${expenses.map((e,i)=>`<div class="line"><div class="row"><b>${esc(e.title)}</b>${money(e.amount)}
+      <button data-edit="${i}">Sửa</button></div><small>${esc(people[e.payer])} chi · Chia cho ${esc(e.members.map(id=>people[id]).join(', '))}</small></div>`).join('')||'<p>Thêm khoản chi đầu tiên để bắt đầu tính tiền.</p>'}
+    </section><section><h2>Ai chuyển cho ai?</h2>
+    ${transfers.map(t=>`<div class="row line"><b>${esc(t.from)} → ${esc(t.to)}</b><strong>${money(t.amount)}</strong></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
+    <details><summary>Số dư từng người</summary>${people.map((p,i)=>`<div class="row line">${esc(p)}<span>${balances[i]<0?'Trả':balances[i]>0?'Nhận':''} ${money(Math.abs(balances[i]))}</span></div>`).join('')}</details>
+    <br><button id="copy">Sao chép tổng kết</button></section></div>
+    <br><button class="error" id="delete">Xoá cuộc chia</button>`
+  app.querySelector('#add').onclick = () => editExpense(group,expenses.length)
+  app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editExpense(group,Number(b.dataset.edit)))
+  app.querySelector('#delete').onclick = () => {
+    if (confirm('Xoá cuộc chia và tất cả khoản chi?')) {
+      save(groups.filter(g=>g!==group))
+      location.hash='chia-tien'
+    }
+  }
+  app.querySelector('#copy').onclick = async event => {
+    const summary = [title,'Tổng chi '+money(total),...(lines.length?lines:['Không cần chuyển tiền'])].join('\n')
+    try { await navigator.clipboard.writeText(summary); event.target.textContent='Đã sao chép' }
+    catch { prompt('Sao chép tổng kết',summary) }
+  }
+}
+
+function render() {
+  dialog.close()
+  const [page,id] = location.hash.slice(1).split('/')
+  if (page!=='chia-tien') {
+    const tile = (href,title,desc,art) => `<a class="tile" href="${href}">
+      <svg aria-hidden="true" viewBox="0 0 380 180" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="190" cy="90" r="75" fill="#fff" opacity=".33" stroke="none"/>
+      <path d="M72 50v20m-10-10h20m218 54v16m-8-8h16"/>${art}</svg>
+      <div><h2>${title}<span>↗</span></h2><p>${desc}</p></div></a>`
+    app.innerHTML = `<h1>GWTF Hub</h1><p>Góc chung của nhóm bạn</p><div class="grid">
+      ${tile('/index.html','Thư viện truyện','Đọc truyện và cùng nhau bình luận.',
+      '<path fill="currentColor" d="M113 61h154v80H113z"/><path fill="#fffaf0" d="M190 58Q160 37 120 47v81q40-10 70 11 30-21 70-11V47q-40-10-70 11v81"/><path d="M137 69q16-3 35 4m-35 15q16-3 35 4m36-19q18-7 34-4m-34 23q18-7 34-4"/>')}
+      ${tile('#chia-tien','Chia tiền nhóm','Ghi khoản chi, xem ai cần chuyển cho ai.',
+      '<g transform="rotate(-10 190 90)"><rect x="112" y="51" width="156" height="80" rx="9" fill="currentColor"/><rect x="112" y="42" width="156" height="80" rx="9" fill="#fffaf0"/><circle cx="190" cy="82" r="27"/><path d="M132 82h9m98 0h9"/></g><circle cx="241" cy="115" r="30" fill="#ffda83"/><path d="M228 115h26m-13-11v1m0 20v1"/>')}
+      </div>`
+    return
+  }
+  const group = groups.find(g=>g.id===id)
+  if (group) return detail(group)
+  app.innerHTML = `<a class="back" href="/">← GWTF Hub</a><div class="row"><h1>Chia tiền nhóm</h1>
+    <button class="primary">+ Tạo cuộc chia tiền</button></div>
+    <p>Các cuộc chia chỉ được lưu trong trình duyệt này.</p>
+    ${groups.map(g=>`<a class="entry row" href="#chia-tien/${g.id}"><span>${esc(g.title)}<br><small>${g.people.length} người · ${g.expenses.length} khoản chi</small></span><strong>${money(settle(g).total)} →</strong></a>`).join('')||'<section>Chưa có cuộc chia nào. Tạo cuộc chia và nhập tên các thành viên để bắt đầu.</section>'}`
+  app.querySelector('button').onclick=createGroup
+}
+window.onhashchange=render
+window.onstorage=e=>{if(e.key===key){groups=JSON.parse(e.newValue||'[]');render()}}
+render()

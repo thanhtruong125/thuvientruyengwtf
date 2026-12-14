@@ -28,7 +28,7 @@ async function showDonate(section){
     qr.src=qrUrl;
   }catch{}
 }
-async function read(){const url='/api/stories/'+encodeURIComponent(id),s=await api(url);app.className='reader';const back=el('a','← Tất cả truyện');back.href='/';app.append(back,el('h1',s.title),el('p',s.description,'muted'));
+async function read(){const url='/api/stories/'+encodeURIComponent(id),s=await api(url);app.className='reader';const back=el('a','← Tất cả truyện');back.href='/index.html';app.append(back,el('h1',s.title),el('p',s.description,'muted'));
 const listenSection=el('section',undefined,'story-listen');
 const listenHeading=el('h2','Nghe truyện');
 listenHeading.id='listen-heading';
