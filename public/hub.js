@@ -1,4 +1,4 @@
-import {settle} from './settle.js'
+import {settle} from './settle.js?v=done-1'
 
 const app = document.querySelector('#app')
 const dialog = document.querySelector('dialog')
@@ -119,7 +119,7 @@ function editExpense(group,index) {
   })
   function update(next) {
     const changed = {...group,expenses:next}
-    settle(changed)
+    changed.done = settle(changed).transfers.map(t=>t.key).filter(k=>group.done?.includes(k))
     return save(changed)
   }
   if (old) {
@@ -135,7 +135,7 @@ function editExpense(group,index) {
 function detail(group) {
   const {people,expenses,title} = group
   const {total,balances,transfers} = settle(group)
-  const lines = transfers.map(t=>`${t.from} → ${t.to}  ${money(t.amount)}`)
+  const done = new Set(group.done)
   app.innerHTML = `<a class="back" href="#chia-tien">← Các cuộc chia</a>
     <h1>${esc(title)}</h1><div class="row"><span>${people.length} người · Tổng chi <strong>${money(total)}</strong></span>
     <button class="primary" id="add">+ Thêm khoản chi</button></div>
@@ -143,11 +143,32 @@ function detail(group) {
     ${expenses.map((e,i)=>`<div class="line"><div class="row"><b>${esc(e.title)}</b>${money(e.amount)}
       <button data-edit="${i}">Sửa</button></div><small>${esc(people[e.payer])} chi · Chia cho ${esc(e.members.map(id=>people[id]).join(', '))}</small></div>`).join('')||'<p>Thêm khoản chi đầu tiên để bắt đầu tính tiền.</p>'}
     </section><section><h2>Ai chuyển cho ai?</h2>
-    ${transfers.map(t=>`<div class="row line"><b>${esc(t.from)} → ${esc(t.to)}</b><strong>${money(t.amount)}</strong></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
-    <details><summary>Số dư từng người</summary>${people.map((p,i)=>`<div class="row line">${esc(p)}<span>${balances[i]<0?'Trả':balances[i]>0?'Nhận':''} ${money(Math.abs(balances[i]))}</span></div>`).join('')}</details>
+    ${transfers.map(t=>`<div class="row line transfer"><b>${esc(t.from)} → ${esc(t.to)}</b><strong>${money(t.amount)}</strong>
+      <label><input type="checkbox" value="${t.key}" ${done.has(t.key)?'checked':''} aria-label="Đã chuyển từ ${esc(t.from).replaceAll('"','&quot;')} đến ${esc(t.to).replaceAll('"','&quot;')}">Đã chuyển</label></div>`).join('')||'<p>Chưa có khoản cần chuyển.</p>'}
+    <details><summary>Số dư từng người</summary>${people.map((p,i)=>`<div class="row line">${esc(p)}<span class="${balances[i]<0?'pay':balances[i]>0?'receive':''}">${balances[i]<0?'Trả':balances[i]>0?'Nhận':''} ${money(Math.abs(balances[i]))}</span></div>`).join('')}</details>
     <br><button id="copy">Sao chép tổng kết</button></section></div>
     <br><p>Ai có đường dẫn này đều có thể xem, sửa hoặc xoá cuộc chia. Hãy lưu lại đường dẫn để mở trên thiết bị khác.</p><button id="share">Sao chép liên kết</button> <button class="error" id="delete">Xoá cuộc chia</button>`
   app.querySelector('#add').onclick = () => editExpense(group,expenses.length)
+  const controls = app.querySelectorAll('button,.transfer input')
+  for (const box of app.querySelectorAll('.transfer input')) {
+    box.onchange = async () => {
+      controls.forEach(c=>c.disabled=true)
+      const next = new Set(done)
+      if (box.checked) next.add(box.value)
+      else next.delete(box.value)
+      try {
+        const saved = await request('save',group.id,{...group,done:[...next]})
+        Object.assign(group,saved)
+        if (box.checked) done.add(box.value)
+        else done.delete(box.value)
+      } catch (error) {
+        box.checked=done.has(box.value)
+        alert(error.message)
+      } finally {
+        controls.forEach(c=>c.disabled=false)
+      }
+    }
+  }
   app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editExpense(group,Number(b.dataset.edit)))
   app.querySelector('#share').onclick = async e => {
     try { await navigator.clipboard.writeText(location.href); e.target.textContent='Đã sao chép' }
@@ -159,6 +180,7 @@ function detail(group) {
     }
   }
   app.querySelector('#copy').onclick = async event => {
+    const lines = transfers.map(t=>`${done.has(t.key)?'✓ Đã chuyển':'Chưa chuyển'} · ${t.from} → ${t.to}  ${money(t.amount)}`)
     const summary = [title,'Tổng chi '+money(total),...(lines.length?lines:['Không cần chuyển tiền'])].join('\n')
     try { await navigator.clipboard.writeText(summary); event.target.textContent='Đã sao chép' }
     catch { prompt('Sao chép tổng kết',summary) }

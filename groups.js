@@ -14,6 +14,8 @@ function validGroup(group) {
   if (!text(title) || !Array.isArray(people) || people.length < 2 ||
       !people.every(text) || !Array.isArray(expenses)) return false
   const person = i => Number.isInteger(i) && i >= 0 && i < people.length
+  if (group.done !== undefined && (!Array.isArray(group.done) ||
+      !group.done.every(k => typeof k === 'string' && /^\d+:\d+:[1-9]\d*$/.test(k)))) return false
   let total = 0
   return expenses.every(e => e && text(e.title) && person(e.payer) &&
     Number.isSafeInteger(e.amount) && e.amount > 0 && Number.isSafeInteger(total += e.amount) &&

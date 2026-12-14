@@ -18,7 +18,7 @@ export function settle({people,expenses}) {
   while (debtors.length) {
     const from = debtors.at(-1), to = creditors.at(-1)
     const amount = Math.min(from.left,to.left)
-    transfers.push({from:people[from.id],to:people[to.id],amount})
+    transfers.push({from:people[from.id],to:people[to.id],amount,key:[from.id,to.id,amount].join(':')})
     if (!(from.left -= amount)) debtors.pop()
     if (!(to.left -= amount)) creditors.pop()
   }
